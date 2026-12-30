@@ -50,29 +50,35 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
       {/* Single-Line List Header */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="min-w-0">
-          <h3 className="truncate text-[16px] font-bold text-[#010101]">
+          <h3 className="truncate text-[16px] font-bold text-[var(--color-ink-primary)]">
             รายการพัสดุ (<span className="font-mono tabular-nums">{items.length}</span> ชิ้น)
           </h3>
-          <p className="truncate text-xs text-[#8E8E93]">เรียงจากล่าสุดก่อน · แตะเพื่อแก้ไข</p>
+          <p className="truncate text-xs text-[var(--color-ink-muted)]">
+            เรียงจากล่าสุดก่อน · แตะเพื่อแก้ไข
+          </p>
         </div>
 
         <button
           type="button"
           onClick={onAddBlankItem}
-          className="inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6] lg:bg-[#F1F3F6] lg:shadow-none"
+          className="theme-surface inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)] lg:border-transparent lg:bg-[var(--color-oneui-surface-alt)] lg:shadow-none"
         >
-          <Plus className="h-4 w-4 text-[#636366]" strokeWidth={2} />
+          <Plus className="h-4 w-4 text-[var(--color-ink-secondary)]" strokeWidth={2} />
           <span>เพิ่มรายการ</span>
         </button>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-[26px] bg-white px-6 py-12 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F1F3F6] text-[#8E8E93]">
+        <div className="theme-surface rounded-[26px] bg-[var(--color-oneui-surface)] px-6 py-12 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-muted)]">
             <ClipboardList className="h-6 w-6" strokeWidth={2} />
           </div>
-          <div className="mt-3 text-[15px] font-bold text-[#010101]">ยังไม่มีรายการพัสดุ</div>
-          <p className="mt-1 text-xs text-[#8E8E93]">สแกนหน้าซองผ่านกล้อง หรือวางข้อมูลผู้รับ</p>
+          <div className="mt-3 text-[15px] font-bold text-[var(--color-ink-primary)]">
+            ยังไม่มีรายการพัสดุ
+          </div>
+          <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            สแกนหน้าซองผ่านกล้อง หรือวางข้อมูลผู้รับ
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -97,33 +103,33 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
             return (
               <article
                 key={item.id}
-                className="space-y-3 rounded-[26px] bg-white p-4 sm:p-5"
+                className="theme-surface space-y-3 rounded-[26px] bg-[var(--color-oneui-surface)] p-4 sm:p-5"
               >
                 {/* Row 1: Meta Pills (Order + Latest + Status) & Action Circles */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#141416] px-2 font-mono text-[11px] font-bold tabular-nums text-white">
+                    <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-segment-active-bg)] px-2 font-mono text-[11px] font-bold tabular-nums text-[var(--color-segment-active-ink)]">
                       #{orderNumber}
                     </span>
 
                     {idx === 0 && items.length > 1 && (
-                      <span className="rounded-full bg-[#FDECEE] px-2.5 py-0.5 text-[11px] font-bold text-[#A9121B]">
+                      <span className="rounded-full bg-[var(--color-brand-red-tint)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-brand-red-on-tint)]">
                         ล่าสุด
                       </span>
                     )}
 
                     {errors.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-error-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-error-ink)]">
                         <AlertCircle className="h-3.5 w-3.5" strokeWidth={2} />
                         ตรวจ <span className="font-mono tabular-nums">{errors.length}</span> จุด
                       </span>
                     ) : isUnreviewed ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]">
                         <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />
                         ยังไม่ตรวจ
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-success-ink)]">
                         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
                         ครบถ้วน
                       </span>
@@ -135,7 +141,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                       type="button"
                       onClick={() => onEditItem(item.id)}
                       aria-label="แก้ไขรายการ"
-                      className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA]"
+                      className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                     >
                       <Pencil className="h-5 w-5" strokeWidth={2} />
                     </button>
@@ -143,7 +149,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                       type="button"
                       onClick={() => onDeleteItem(item.id)}
                       aria-label="ลบรายการ"
-                      className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                      className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-destructive-ink)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
                     >
                       <Trash2 className="h-5 w-5" strokeWidth={2} />
                     </button>
@@ -156,18 +162,18 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                   onClick={() => onEditItem(item.id)}
                 >
                   <div className="space-y-0.5">
-                    <div className="text-[16px] font-bold leading-snug text-[#010101]">
+                    <div className="text-[16px] font-bold leading-snug text-[var(--color-ink-primary)]">
                       {item.receiver_name || '(ไม่มีชื่อผู้รับ)'}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {item.receiver_telephone && (
-                        <span className="select-text font-mono text-[13px] font-medium tabular-nums text-[#636366]">
+                        <span className="select-text font-mono text-[13px] font-medium tabular-nums text-[var(--color-ink-secondary)]">
                           {item.receiver_telephone}
                         </span>
                       )}
                       {item.isCod && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#141416] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-segment-active-bg)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-segment-active-ink)]">
                           <Banknote className="h-3.5 w-3.5" strokeWidth={2} />
                           COD{' '}
                           {item.cod_amount
@@ -176,7 +182,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                         </span>
                       )}
                       {item.tracking_number && (
-                        <span className="select-text rounded-full bg-[#F1F3F6] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#010101]">
+                        <span className="select-text rounded-full bg-[var(--color-oneui-surface-alt)] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--color-ink-primary)]">
                           {item.tracking_number}
                         </span>
                       )}
@@ -184,11 +190,11 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                   </div>
 
                   {/* Borderless Soft Filled Address Readout (One UI Surface Alt) */}
-                  <div className="space-y-0.5 rounded-[18px] bg-[#F1F3F6] px-3.5 py-2.5">
-                    <div className="text-[13px] leading-snug text-[#636366]">
+                  <div className="space-y-0.5 rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-3.5 py-2.5">
+                    <div className="text-[13px] leading-snug text-[var(--color-ink-secondary)]">
                       {item.receiver_address || '—'}
                     </div>
-                    <div className="text-[13px] font-semibold leading-snug text-[#010101]">
+                    <div className="text-[13px] font-semibold leading-snug text-[var(--color-ink-primary)]">
                       {item.receiver_subdistrict ? (
                         <>
                           {item.receiver_subdistrict} / {item.receiver_district_state} /{' '}
@@ -196,7 +202,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                           <span className="font-mono tabular-nums">{item.receiver_postalcode}</span>
                         </>
                       ) : (
-                        <span className="text-[#B45309]">
+                        <span className="text-[var(--color-warning-ink)]">
                           รอเลือกตำบล{' '}
                           {item.receiver_postalcode && (
                             <span className="font-mono tabular-nums">
@@ -208,7 +214,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5 text-[11px] font-medium text-[#8E8E93]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
                     <span>{svc?.nameTh || item.service_no}</span>
                     <span>·</span>
                     <span>{box?.nameTh || item.box_id}</span>
@@ -217,18 +223,18 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                   </div>
                 </div>
 
-                {/* Row 3: Semantic Error Row (design.md Section 2.2: border-l-4 #B91C1C + bg #FEF2F2) */}
+                {/* Row 3: Semantic Error Row (design.md Section 2.3) */}
                 {shortErrors.length > 0 && (
                   <button
                     type="button"
                     onClick={() => onEditItem(item.id)}
-                    className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] px-3.5 py-2.5 text-left transition duration-150 active:scale-[0.98]"
+                    className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[var(--color-error-border)] bg-[var(--color-error-bg)] px-3.5 py-2.5 text-left transition duration-150 active:scale-[0.98]"
                   >
-                    <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#991B1B]">
+                    <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[var(--color-error-ink)]">
                       <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
                       <span className="truncate">{shortErrors.join(' · ')}</span>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#991B1B]">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--color-error-ink)]">
                       <span>แก้ไข</span>
                       <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
                     </span>
@@ -237,8 +243,8 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
 
                 {/* Inline Subdistrict Candidates Picker (Borderless One UI Surface) */}
                 {showCandidates && (
-                  <div className="space-y-2 rounded-[18px] bg-[#F1F3F6] p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+                  <div className="space-y-2 rounded-[18px] bg-[var(--color-oneui-surface-alt)] p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-warning-ink)]">
                       <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                       <span>
                         เลือกตำบล รหัส{' '}
@@ -254,7 +260,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                           key={`${c.postalcode}-${c.subdistrict}-${c.district}-${ci}`}
                           type="button"
                           onClick={() => handlePickCandidate(item, c)}
-                          className="min-h-[48px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97] active:bg-[#FDECEE]"
+                          className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-brand-red-tint)]"
                         >
                           {c.subdistrict}
                         </button>
@@ -265,8 +271,8 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
 
                 {/* Per-item COD quick inputs */}
                 {showPerItemCodQuickFill && (
-                  <div className="rounded-[18px] bg-[#F1F3F6] p-3.5">
-                    <div className="mb-2 text-[11px] font-semibold text-[#010101]">
+                  <div className="rounded-[18px] bg-[var(--color-oneui-surface-alt)] p-3.5">
+                    <div className="mb-2 text-[11px] font-semibold text-[var(--color-ink-primary)]">
                       กรอกรายละเอียดสินค้า COD ซองนี้
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -275,14 +281,14 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                         value={item.cod_item_size}
                         onChange={(e) => onUpdateItem({ ...item, cod_item_size: e.target.value })}
                         placeholder="ขนาด"
-                        className="min-h-[48px] rounded-[18px] bg-white px-3 py-2 text-xs text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] rounded-[18px] bg-[var(--color-oneui-surface)] px-3 py-2 text-xs text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                       <input
                         type="text"
                         value={item.cod_item_color}
                         onChange={(e) => onUpdateItem({ ...item, cod_item_color: e.target.value })}
                         placeholder="สี"
-                        className="min-h-[48px] rounded-[18px] bg-white px-3 py-2 text-xs text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] rounded-[18px] bg-[var(--color-oneui-surface)] px-3 py-2 text-xs text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                       <input
                         type="number"
@@ -295,7 +301,7 @@ export const ShipmentList: React.FC<ShipmentListProps> = ({
                           })
                         }
                         placeholder="กรัม"
-                        className="min-h-[48px] rounded-[18px] bg-white px-3 py-2 font-mono text-xs tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] rounded-[18px] bg-[var(--color-oneui-surface)] px-3 py-2 font-mono text-xs tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                     </div>
                   </div>

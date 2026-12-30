@@ -168,13 +168,17 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
   );
 
   const softInputCls = (hasErr: boolean) =>
-    `min-h-[48px] w-full rounded-[18px] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924] ${
-      hasErr ? 'bg-[#FEF2F2] ring-[1.5px] ring-[#B91C1C]' : 'bg-[#F1F3F6]'
+    `min-h-[48px] w-full rounded-[18px] px-4 py-2.5 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)] ${
+      hasErr
+        ? 'bg-[var(--color-error-bg)] ring-[1.5px] ring-[var(--color-error-border)]'
+        : 'bg-[var(--color-oneui-surface-alt)]'
     }`;
 
   const softTextareaCls = (hasErr: boolean) =>
-    `min-h-[96px] max-h-[220px] w-full resize-none rounded-[20px] px-4 py-3 text-[15px] leading-relaxed text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924] ${
-      hasErr ? 'bg-[#FEF2F2] ring-[1.5px] ring-[#B91C1C]' : 'bg-[#F1F3F6]'
+    `min-h-[96px] max-h-[220px] w-full resize-none rounded-[20px] px-4 py-3 text-[15px] leading-relaxed text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)] ${
+      hasErr
+        ? 'bg-[var(--color-error-bg)] ring-[1.5px] ring-[var(--color-error-border)]'
+        : 'bg-[var(--color-oneui-surface-alt)]'
     }`;
 
   const autoResizeTextarea = (el: HTMLTextAreaElement | null) => {
@@ -186,38 +190,40 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/45 sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4"
         onClick={mode === 'edit' ? handleCloseButton : undefined}
       >
         <div
-          className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[26px] bg-[#F6F6F8] sm:rounded-[26px]"
+          className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-canvas)] sm:rounded-[26px] sm:border"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Drag Handle (Mobile One UI Bottom Sheet) */}
           <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-            <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+            <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
           </div>
 
           {/* Canvas-Blended Sheet Header */}
           <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-1.5 pb-3 sm:px-5 sm:pt-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="truncate text-[17px] font-bold tracking-tight text-[#010101]">
+                <h4 className="truncate text-[17px] font-bold tracking-tight text-[var(--color-ink-primary)]">
                   {modalTitle}
                 </h4>
                 {receiverRequiredErrors.length === 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-success-ink)]">
                     <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
                     ผู้รับครบ
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-error-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-error-ink)]">
                     <AlertCircle className="h-3.5 w-3.5" strokeWidth={2} />
-                    ตรวจ <span className="font-mono tabular-nums">{receiverRequiredErrors.length}</span> จุด
+                    ตรวจ{' '}
+                    <span className="font-mono tabular-nums">{receiverRequiredErrors.length}</span>{' '}
+                    จุด
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 text-xs text-[#8E8E93]">
+              <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
                 ตรวจชื่อ เบอร์โทร ที่อยู่ และตำบลให้ตรงกับซอง
               </p>
             </div>
@@ -226,7 +232,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
               type="button"
               onClick={handleCloseButton}
               aria-label={mode === 'edit' ? 'ปิดหน้าต่าง' : 'ไว้แก้ทีหลัง'}
-              className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+              className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]"
             >
               <X className="h-5 w-5" strokeWidth={2} />
             </button>
@@ -234,30 +240,32 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
           {/* Scrollable One UI Focus Blocks Body */}
           <div className="scroll-touch flex-1 space-y-3 px-3.5 pb-4 sm:px-5">
-            {/* Always-Visible OCR Check Notes — Clean White One UI Focus Block at Top */}
+            {/* Always-Visible OCR Check Notes — Clean One UI Focus Block at Top */}
             {ocrHintCount > 0 && (
-              <section className="space-y-2.5 rounded-[24px] bg-white p-4 sm:p-5">
+              <section className="space-y-2.5 rounded-[24px] bg-[var(--color-oneui-surface)] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-warning-bg)] text-[var(--color-warning-ink)]">
                       <AlertTriangle className="h-4 w-4" strokeWidth={2} />
                     </span>
-                    <h5 className="truncate text-[14px] font-bold text-[#010101]">
+                    <h5 className="truncate text-[14px] font-bold text-[var(--color-ink-primary)]">
                       จุดที่สแกนไม่ชัด
                     </h5>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#B45309]">
+                  <span className="shrink-0 rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-warning-ink)]">
                     {ocrHintCount} รายการ
                   </span>
                 </div>
 
-                <div className="space-y-2 border-t border-[#E6E6EA] pt-2.5 text-xs leading-relaxed text-[#636366]">
+                <div className="space-y-2 border-t border-[var(--color-divider)] pt-2.5 text-xs leading-relaxed text-[var(--color-ink-secondary)]">
                   {ocrHints.map((w, idx) => (
                     <div key={`w-${idx}`}>{w}</div>
                   ))}
                   {weakLines.length > 0 && (
-                    <div className="rounded-[16px] bg-[#F1F3F6] px-3.5 py-2.5 text-[12px] leading-snug text-[#636366]">
-                      <span className="font-semibold text-[#010101]">ข้อความเดิมบนซอง:</span>{' '}
+                    <div className="rounded-[16px] bg-[var(--color-oneui-surface-alt)] px-3.5 py-2.5 text-[12px] leading-snug text-[var(--color-ink-secondary)]">
+                      <span className="font-semibold text-[var(--color-ink-primary)]">
+                        ข้อความเดิมบนซอง:
+                      </span>{' '}
                       {weakLines.join(' · ')}
                     </div>
                   )}
@@ -267,12 +275,12 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
             {/* Quick Subdistrict Candidates Focus Block (only when missing subdistrict) */}
             {showCandidates && (
-              <section className="space-y-2.5 rounded-[24px] bg-white p-4">
+              <section className="space-y-2.5 rounded-[24px] bg-[var(--color-oneui-surface)] p-4">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-warning-bg)] text-[var(--color-warning-ink)]">
                     <MapPin className="h-4 w-4" strokeWidth={2} />
                   </span>
-                  <span className="text-[13px] font-bold text-[#010101]">
+                  <span className="text-[13px] font-bold text-[var(--color-ink-primary)]">
                     เลือกตำบล รหัส{' '}
                     <span className="font-mono tabular-nums">
                       {item.receiver_postalcode || '—'}
@@ -286,10 +294,10 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       key={`${c.postalcode}-${c.subdistrict}-${c.district}-${idx}`}
                       type="button"
                       onClick={() => handleSelectAddress(c)}
-                      className="min-h-[48px] select-none rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] transition duration-150 active:scale-[0.97] active:bg-[#FDECEE]"
+                      className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] transition duration-150 active:scale-[0.97] active:bg-[var(--color-brand-red-tint)]"
                     >
                       {c.subdistrict}
-                      <span className="ml-1 text-[11px] font-normal text-[#8E8E93]">
+                      <span className="ml-1 text-[11px] font-normal text-[var(--color-ink-muted)]">
                         ({c.district})
                       </span>
                     </button>
@@ -299,13 +307,13 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
             )}
 
             {/* Focus Block 1: ข้อมูลผู้รับ & ที่อยู่ */}
-            <section className="space-y-3.5 rounded-[24px] bg-white p-4 sm:p-5">
-              <h5 className="text-[15px] font-bold text-[#010101]">ข้อมูลผู้รับ</h5>
+            <section className="space-y-3.5 rounded-[24px] bg-[var(--color-oneui-surface)] p-4 sm:p-5">
+              <h5 className="text-[15px] font-bold text-[var(--color-ink-primary)]">ข้อมูลผู้รับ</h5>
 
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                    ชื่อผู้รับ <span className="text-[#D31924]">*</span>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                    ชื่อผู้รับ <span className="text-[var(--color-brand-red)]">*</span>
                   </label>
                   <input
                     type="text"
@@ -317,8 +325,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                    เบอร์โทรผู้รับ <span className="text-[#D31924]">*</span>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                    เบอร์โทรผู้รับ <span className="text-[var(--color-brand-red)]">*</span>
                   </label>
                   <input
                     type="tel"
@@ -333,7 +341,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                     className={`${softInputCls(errorFields.has('receiver_telephone'))} select-text font-mono tabular-nums`}
                   />
                   {errorFields.has('receiver_telephone') && (
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#991B1B]">
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[var(--color-error-ink)]">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                       <span>มือถือ 10 หลัก (06/08/09) หรือเบอร์บ้าน 9 หลัก</span>
                     </p>
@@ -341,9 +349,9 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     ที่อยู่ผู้รับ (บ้านเลขที่ / หมู่ / ซอย / ถนน){' '}
-                    <span className="text-[#D31924]">*</span>
+                    <span className="text-[var(--color-brand-red)]">*</span>
                   </label>
                   <textarea
                     ref={autoResizeTextarea}
@@ -360,7 +368,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 </div>
               </div>
 
-              <div className="border-t border-[#E6E6EA] pt-3.5">
+              <div className="border-t border-[var(--color-divider)] pt-3.5">
                 <AddressAutocomplete
                   label="ตำบล / อำเภอ / จังหวัด / รหัสไปรษณีย์"
                   subdistrict={item.receiver_subdistrict}
@@ -370,7 +378,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   onSelect={handleSelectAddress}
                 />
                 {isAddrInvalid && (
-                  <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#991B1B]">
+                  <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[var(--color-error-ink)]">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                     <span>กรุณาเลือกตำบล อำเภอ จังหวัด จากรายการค้นหาด้านบน</span>
                   </p>
@@ -379,12 +387,14 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
             </section>
 
             {/* Focus Block 2: พัสดุ & บริการ */}
-            <section className="space-y-3.5 rounded-[24px] bg-white p-4 sm:p-5">
-              <h5 className="text-[15px] font-bold text-[#010101]">พัสดุและบริการ</h5>
+            <section className="space-y-3.5 rounded-[24px] bg-[var(--color-oneui-surface)] p-4 sm:p-5">
+              <h5 className="text-[15px] font-bold text-[var(--color-ink-primary)]">
+                พัสดุและบริการ
+              </h5>
 
               {/* Tracking Number + Barcode Scanner */}
               <div>
-                <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                   เลขพัสดุ (ถ้ามี)
                 </label>
                 <div className="flex gap-2">
@@ -398,16 +408,16 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       })
                     }
                     placeholder="EF026787749TH"
-                    className={`min-h-[48px] min-w-0 flex-1 select-text rounded-[18px] px-4 py-2.5 font-mono text-sm uppercase tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924] ${
+                    className={`min-h-[48px] min-w-0 flex-1 select-text rounded-[18px] px-4 py-2.5 font-mono text-sm uppercase tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)] ${
                       errorFields.has('tracking_number')
-                        ? 'bg-[#FEF2F2] ring-[1.5px] ring-[#B91C1C]'
-                        : 'bg-[#F1F3F6]'
+                        ? 'bg-[var(--color-error-bg)] ring-[1.5px] ring-[var(--color-error-border)]'
+                        : 'bg-[var(--color-oneui-surface-alt)]'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setBarcodeOpen(true)}
-                    className="inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full bg-[#141416] px-4 py-2 text-xs font-semibold text-white transition duration-200 active:scale-[0.97]"
+                    className="inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full bg-[var(--color-segment-active-bg)] px-4 py-2 text-xs font-semibold text-[var(--color-segment-active-ink)] transition duration-200 active:scale-[0.97]"
                   >
                     <ScanBarcode className="h-5 w-5" strokeWidth={2} />
                     <span>บาร์โค้ด</span>
@@ -417,14 +427,14 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     บริการหลัก
                   </label>
                   <div className="relative">
                     <select
                       value={item.service_no}
                       onChange={(e) => onUpdate({ ...item, service_no: e.target.value })}
-                      className="min-h-[48px] w-full appearance-none rounded-[18px] bg-[#F1F3F6] py-2.5 pl-4 pr-10 text-[13px] font-semibold text-[#010101] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full appearance-none rounded-[18px] bg-[var(--color-oneui-surface-alt)] py-2.5 pl-4 pr-10 text-[13px] font-semibold text-[var(--color-ink-primary)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     >
                       {CMP_META.services.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -433,21 +443,21 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       ))}
                     </select>
                     <ChevronDown
-                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#636366]"
+                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-secondary)]"
                       strokeWidth={2}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     บรรจุภัณฑ์
                   </label>
                   <div className="relative">
                     <select
                       value={item.box_id}
                       onChange={(e) => onUpdate({ ...item, box_id: e.target.value })}
-                      className="min-h-[48px] w-full appearance-none rounded-[18px] bg-[#F1F3F6] py-2.5 pl-4 pr-10 text-[13px] font-semibold text-[#010101] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full appearance-none rounded-[18px] bg-[var(--color-oneui-surface-alt)] py-2.5 pl-4 pr-10 text-[13px] font-semibold text-[var(--color-ink-primary)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     >
                       {CMP_META.boxes.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -456,14 +466,14 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       ))}
                     </select>
                     <ChevronDown
-                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#636366]"
+                      className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-ink-secondary)]"
                       strokeWidth={2}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                  <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     น้ำหนัก (กรัม)
                   </label>
                   <input
@@ -476,19 +486,19 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         total_weight: e.target.value.replace(/\D/g, ''),
                       })
                     }
-                    className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 font-mono text-[15px] font-bold tabular-nums text-[#010101] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 font-mono text-[15px] font-bold tabular-nums text-[var(--color-ink-primary)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                   />
                 </div>
               </div>
 
               {item.box_id === '436' && (
-                <div className="space-y-2 rounded-[18px] bg-[#F1F3F6] p-3.5">
-                  <div className="text-xs font-semibold text-[#636366]">
+                <div className="space-y-2 rounded-[18px] bg-[var(--color-oneui-surface-alt)] p-3.5">
+                  <div className="text-xs font-semibold text-[var(--color-ink-secondary)]">
                     ขนาดกล่องกำหนดเอง (ซม.)
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                         กว้าง
                       </label>
                       <input
@@ -496,11 +506,11 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="15"
                         value={item.box_width}
                         onChange={(e) => onUpdate({ ...item, box_width: e.target.value })}
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                         ยาว
                       </label>
                       <input
@@ -508,11 +518,11 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="20"
                         value={item.box_length}
                         onChange={(e) => onUpdate({ ...item, box_length: e.target.value })}
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                      <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                         สูง
                       </label>
                       <input
@@ -520,7 +530,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="10"
                         value={item.box_height}
                         onChange={(e) => onUpdate({ ...item, box_height: e.target.value })}
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                       />
                     </div>
                   </div>
@@ -529,25 +539,29 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
             </section>
 
             {/* Focus Block 3: เก็บเงินปลายทาง (COD) — One UI Segmented Pill Control */}
-            <section className="space-y-3.5 rounded-[24px] bg-white p-4 sm:p-5">
+            <section className="space-y-3.5 rounded-[24px] bg-[var(--color-oneui-surface)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Banknote className="h-4 w-4 text-[#010101]" strokeWidth={2} />
-                  <h5 className="text-[15px] font-bold text-[#010101]">เก็บเงินปลายทาง (COD)</h5>
+                  <Banknote className="h-4 w-4 text-[var(--color-ink-primary)]" strokeWidth={2} />
+                  <h5 className="text-[15px] font-bold text-[var(--color-ink-primary)]">
+                    เก็บเงินปลายทาง (COD)
+                  </h5>
                 </div>
                 {item.isCod && (
-                  <span className="rounded-full bg-[#141416] px-2.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                  <span className="rounded-full bg-[var(--color-segment-active-bg)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--color-segment-active-ink)]">
                     COD
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
                 <button
                   type="button"
                   onClick={() => toggleCodOnItem(false)}
                   className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                    !item.isCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                    !item.isCod
+                      ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                      : 'text-[var(--color-ink-secondary)]'
                   }`}
                 >
                   {!item.isCod && <Check className="h-4 w-4" strokeWidth={2.5} />}
@@ -557,7 +571,9 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   type="button"
                   onClick={() => toggleCodOnItem(true)}
                   className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                    item.isCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                    item.isCod
+                      ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                      : 'text-[var(--color-ink-secondary)]'
                   }`}
                 >
                   {item.isCod && <Check className="h-4 w-4" strokeWidth={2.5} />}
@@ -568,8 +584,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
               {item.isCod && (
                 <div className="grid gap-3 pt-1 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                      ยอดเรียกเก็บ (บาท) <span className="text-[#D31924]">*</span>
+                    <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                      ยอดเรียกเก็บ (บาท) <span className="text-[var(--color-brand-red)]">*</span>
                     </label>
                     <input
                       type="number"
@@ -587,8 +603,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                      เบอร์ Wallet@Post <span className="text-[#D31924]">*</span>
+                    <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                      เบอร์ Wallet@Post <span className="text-[var(--color-brand-red)]">*</span>
                     </label>
                     <input
                       type="tel"
@@ -605,8 +621,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                      ชื่อสินค้า <span className="text-[#D31924]">*</span>
+                    <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                      ชื่อสินค้า <span className="text-[var(--color-brand-red)]">*</span>
                     </label>
                     <input
                       type="text"
@@ -618,8 +634,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                      มูลค่าสินค้า (บาท) <span className="text-[#D31924]">*</span>
+                    <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                      มูลค่าสินค้า (บาท) <span className="text-[var(--color-brand-red)]">*</span>
                     </label>
                     <input
                       type="number"
@@ -632,8 +648,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                        ขนาด <span className="text-[#D31924]">*</span>
+                      <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                        ขนาด <span className="text-[var(--color-brand-red)]">*</span>
                       </label>
                       <input
                         type="text"
@@ -644,8 +660,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                        จำนวน <span className="text-[#D31924]">*</span>
+                      <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                        จำนวน <span className="text-[var(--color-brand-red)]">*</span>
                       </label>
                       <input
                         type="number"
@@ -660,8 +676,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                        สี <span className="text-[#D31924]">*</span>
+                      <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                        สี <span className="text-[var(--color-brand-red)]">*</span>
                       </label>
                       <input
                         type="text"
@@ -672,8 +688,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-medium text-[#636366]">
-                        น้ำหนัก (กรัม) <span className="text-[#D31924]">*</span>
+                      <label className="mb-1.5 block text-[12px] font-medium text-[var(--color-ink-secondary)]">
+                        น้ำหนัก (กรัม) <span className="text-[var(--color-brand-red)]">*</span>
                       </label>
                       <input
                         type="number"
@@ -696,9 +712,9 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
           </div>
 
           {/* Sticky Footer — One UI Capsule Pills + Flat Destructive */}
-          <div className="shrink-0 space-y-2.5 border-t border-[#E6E6EA] bg-white px-4 pt-3 pb-safe sm:px-5">
+          <div className="shrink-0 space-y-2.5 border-t border-[var(--color-divider)] bg-[var(--color-oneui-surface-elevated)] px-4 pt-3 pb-safe sm:px-5">
             {mode !== 'edit' && !canConfirmReview && (
-              <div className="flex items-center gap-2 px-1 text-xs font-semibold text-[#B91C1C]">
+              <div className="flex items-center gap-2 px-1 text-xs font-semibold text-[var(--color-error-ink)]">
                 <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
                 <span className="truncate">{shortBlockingErrors.join(' · ')}</span>
               </div>
@@ -713,7 +729,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                     onDelete(item.id);
                   }}
                   aria-label="ลบรายการนี้"
-                  className="inline-flex min-h-[50px] shrink-0 select-none items-center justify-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                  className="inline-flex min-h-[50px] shrink-0 select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-xs font-semibold text-[var(--color-destructive-ink)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={2} />
                   <span>ลบ</span>
@@ -725,7 +741,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                     setBarcodeOpen(false);
                     onConfirm(item);
                   }}
-                  className="inline-flex min-h-[50px] flex-1 select-none items-center justify-center gap-1.5 rounded-full bg-[#D31924] px-6 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]"
+                  className="inline-flex min-h-[50px] flex-1 select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-brand-red-solid)] px-6 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]"
                 >
                   <Check className="h-5 w-5" strokeWidth={2} />
                   <span>{primaryConfirmLabel}</span>
@@ -740,7 +756,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                     setBarcodeOpen(false);
                     onConfirm(item);
                   }}
-                  className="flex min-h-[50px] w-full select-none items-center justify-center gap-1.5 rounded-full bg-[#D31924] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:cursor-not-allowed disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
+                  className="flex min-h-[50px] w-full select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] disabled:cursor-not-allowed disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)]"
                 >
                   <Check className="h-5 w-5" strokeWidth={2} />
                   <span>{primaryConfirmLabel}</span>
@@ -754,7 +770,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         setBarcodeOpen(false);
                         onDefer(item);
                       }}
-                      className="min-h-[48px] select-none rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#636366] active:scale-[0.97]"
+                      className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-xs font-semibold text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                     >
                       ไว้แก้ทีหลัง
                     </button>
@@ -766,9 +782,12 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                           setBarcodeOpen(false);
                           onPauseReview();
                         }}
-                        className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#010101] active:scale-[0.97]"
+                        className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-xs font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                       >
-                        <PauseCircle className="h-4 w-4 text-[#636366]" strokeWidth={2} />
+                        <PauseCircle
+                          className="h-4 w-4 text-[var(--color-ink-secondary)]"
+                          strokeWidth={2}
+                        />
                         <span>พักการตรวจ</span>
                       </button>
                     )}
@@ -781,7 +800,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       setBarcodeOpen(false);
                       onDelete(item.id);
                     }}
-                    className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                    className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-xs font-semibold text-[var(--color-destructive-ink)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={2} />
                     <span>{mode === 'review-single' ? 'ลบแล้วสแกนใหม่' : 'ลบรายการนี้'}</span>

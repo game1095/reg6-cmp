@@ -56,33 +56,36 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
 
   return (
     <>
-      {/* Mobile (< lg): One UI Focus Block + 6-Segment Progress Bar (design.md Section 7.1) */}
+      {/* Mobile (< lg): One UI 9 Focus Block + 6-Segment Progress Bar (design.md Section 7.1) */}
       <div className="lg:hidden">
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="w-full select-none rounded-[26px] bg-white p-4 text-left transition duration-200 active:scale-[0.98]"
+          className="theme-surface w-full select-none rounded-[26px] bg-[var(--color-oneui-surface)] p-4 text-left transition duration-200 active:scale-[0.98]"
         >
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDECEE] text-[#D31924]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red)]">
                 <ActiveIcon className="h-5 w-5" strokeWidth={2} />
               </span>
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-bold text-[#010101]">
+                <div className="truncate text-[13px] font-bold text-[var(--color-ink-primary)]">
                   ขั้นตอนที่{' '}
-                  <span className="font-mono tabular-nums text-[#D31924]">{currentStep}</span> จาก{' '}
-                  <span className="font-mono tabular-nums">{steps.length}</span> · {activeMeta?.label}
+                  <span className="font-mono tabular-nums text-[var(--color-brand-red)]">
+                    {currentStep}
+                  </span>{' '}
+                  จาก <span className="font-mono tabular-nums">{steps.length}</span> ·{' '}
+                  {activeMeta?.label}
                 </div>
                 {activeMeta?.summary && (
-                  <div className="mt-0.5 truncate text-xs font-medium text-[#636366]">
+                  <div className="mt-0.5 truncate text-xs font-medium text-[var(--color-ink-secondary)]">
                     {activeMeta.summary}
                   </div>
                 )}
               </div>
             </div>
 
-            <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[#F1F3F6] px-3 py-1 text-xs font-semibold text-[#636366]">
+            <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] px-3 py-1 text-xs font-semibold text-[var(--color-ink-secondary)]">
               <span>ดูทั้งหมด</span>
               <ChevronDown className="h-4 w-4" strokeWidth={2} />
             </span>
@@ -94,7 +97,9 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
               <div
                 key={s.step}
                 className={`h-1 rounded-full transition-colors duration-200 ${
-                  s.step <= currentStep ? 'bg-[#D31924]' : 'bg-[#E2E4E9]'
+                  s.step <= currentStep
+                    ? 'bg-[var(--color-brand-red)]'
+                    : 'bg-[var(--color-progress-track)]'
                 }`}
               />
             ))}
@@ -102,10 +107,10 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
         </button>
       </div>
 
-      {/* Desktop (lg+): One UI Focus Block with 6 Borderless/Tint Tiles */}
+      {/* Desktop (lg+): One UI 9 Focus Block with 6 Borderless/Tint Tiles */}
       <nav
         aria-label="ขั้นตอนการทำงาน"
-        className="hidden rounded-[26px] bg-white p-3 lg:block"
+        className="theme-surface hidden rounded-[26px] bg-[var(--color-oneui-surface)] p-3 lg:block"
       >
         <ol className="grid grid-cols-6 gap-2">
           {steps.map((s) => {
@@ -120,10 +125,10 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
                   onClick={() => onSelectStep(s.step)}
                   className={`flex w-full select-none flex-col items-start rounded-[18px] px-3.5 py-2.5 text-left transition duration-200 active:scale-[0.97] ${
                     isActive
-                      ? 'bg-[#FDECEE] text-[#010101] ring-[1.5px] ring-[#D31924]'
+                      ? 'bg-[var(--color-brand-red-tint)] text-[var(--color-ink-primary)] ring-[1.5px] ring-[var(--color-brand-red)]'
                       : isDone
-                        ? 'bg-[#F1F3F6] text-[#010101] hover:bg-[#E6E6EA]/70'
-                        : 'bg-[#F1F3F6]/70 text-[#636366] hover:bg-[#F1F3F6]'
+                        ? 'bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-primary)] hover:bg-[var(--color-oneui-press)]'
+                        : 'bg-[var(--color-oneui-surface-alt)]/75 text-[var(--color-ink-secondary)] hover:bg-[var(--color-oneui-surface-alt)]'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1.5">
@@ -131,21 +136,26 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
                           isActive
-                            ? 'text-[#D31924]'
+                            ? 'text-[var(--color-brand-red)]'
                             : isDone
-                              ? 'text-[#010101]'
-                              : 'text-[#8E8E93]'
+                              ? 'text-[var(--color-ink-primary)]'
+                              : 'text-[var(--color-ink-muted)]'
                         }`}
                         strokeWidth={2}
                       />
                       <span className="truncate text-[13px] font-bold">{s.label}</span>
                     </div>
                     {isDone ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" strokeWidth={2} />
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 text-[var(--color-success-ink)]"
+                        strokeWidth={2}
+                      />
                     ) : (
                       <span
                         className={`font-mono text-[11px] font-bold tabular-nums ${
-                          isActive ? 'text-[#D31924]' : 'text-[#8E8E93]'
+                          isActive
+                            ? 'text-[var(--color-brand-red)]'
+                            : 'text-[var(--color-ink-muted)]'
                         }`}
                       >
                         {s.step}
@@ -155,7 +165,9 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
 
                   <div
                     className={`mt-1 w-full truncate text-[11px] font-medium ${
-                      isActive ? 'text-[#A9121B]' : 'text-[#636366]'
+                      isActive
+                        ? 'text-[var(--color-brand-red-on-tint)]'
+                        : 'text-[var(--color-ink-secondary)]'
                     }`}
                   >
                     {s.summary || 'รอดำเนินการ'}
@@ -171,7 +183,9 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
             <div
               key={s.step}
               className={`h-1 rounded-full transition-colors duration-200 ${
-                s.step <= currentStep ? 'bg-[#D31924]' : 'bg-[#E2E4E9]'
+                s.step <= currentStep
+                  ? 'bg-[var(--color-brand-red)]'
+                  : 'bg-[var(--color-progress-track)]'
               }`}
             />
           ))}
@@ -182,24 +196,26 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
       {sheetOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/45"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)]"
             onClick={() => setSheetOpen(false)}
           >
             <div
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl"
+              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 justify-center pt-3 pb-1">
-                <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+                <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
               </div>
 
               <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
-                <h3 className="text-[16px] font-bold text-[#010101]">ขั้นตอนทั้งหมด (6 ขั้น)</h3>
+                <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
+                  ขั้นตอนทั้งหมด (6 ขั้น)
+                </h3>
                 <button
                   type="button"
                   onClick={() => setSheetOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>
@@ -221,39 +237,42 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
                       }}
                       className={`flex min-h-[58px] w-full select-none items-center justify-between gap-3 rounded-[20px] px-4 py-3 text-left transition duration-200 active:scale-[0.97] ${
                         isActive
-                          ? 'bg-[#FDECEE] ring-[1.5px] ring-[#D31924]'
-                          : 'bg-[#F1F3F6] active:bg-[#E6E6EA]'
+                          ? 'bg-[var(--color-brand-red-tint)] ring-[1.5px] ring-[var(--color-brand-red)]'
+                          : 'bg-[var(--color-oneui-surface-alt)] active:bg-[var(--color-oneui-press)]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                             isActive
-                              ? 'bg-[#D31924] text-white'
+                              ? 'bg-[var(--color-brand-red-solid)] text-white'
                               : isDone
-                                ? 'bg-[#ECFDF5] text-[#15803D]'
-                                : 'bg-white text-[#636366]'
+                                ? 'bg-[var(--color-success-bg)] text-[var(--color-success-ink)]'
+                                : 'bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)]'
                           }`}
                         >
                           <Icon className="h-5 w-5" strokeWidth={2} />
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[15px] font-bold text-[#010101]">
-                            <span className="font-mono text-xs tabular-nums text-[#8E8E93]">
+                          <div className="flex items-center gap-1.5 text-[15px] font-bold text-[var(--color-ink-primary)]">
+                            <span className="font-mono text-xs tabular-nums text-[var(--color-ink-muted)]">
                               {s.step}.
                             </span>
                             <span className="truncate">{s.label}</span>
                           </div>
-                          <div className="truncate text-[13px] text-[#636366]">
+                          <div className="truncate text-[13px] text-[var(--color-ink-secondary)]">
                             {s.summary || 'รอดำเนินการ'}
                           </div>
                         </div>
                       </div>
 
                       {isDone ? (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-[#15803D]" strokeWidth={2} />
+                        <CheckCircle2
+                          className="h-5 w-5 shrink-0 text-[var(--color-success-ink)]"
+                          strokeWidth={2}
+                        />
                       ) : isActive ? (
-                        <span className="shrink-0 rounded-full bg-[#D31924] px-2.5 py-1 text-[11px] font-semibold text-white">
+                        <span className="shrink-0 rounded-full bg-[var(--color-brand-red-solid)] px-2.5 py-1 text-[11px] font-semibold text-white">
                           กำลังทำ
                         </span>
                       ) : null}

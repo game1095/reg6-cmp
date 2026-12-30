@@ -34,6 +34,7 @@ import {
   getCodAddonForService,
   getCompatibleAddons,
   getServiceById,
+  isExactMasterAddress,
 } from "../lib/masterData";
 import { settleWarnings } from "../lib/reviewState";
 import { formatWeightVolume } from "../lib/shipmentFactory";
@@ -375,6 +376,17 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
     compatibleAddons.some((a) => a.id === id),
   ).length;
 
+  const senderReady =
+    Boolean(defaults.sender.sender_name.trim()) &&
+    Boolean(defaults.sender.sender_telephone.trim()) &&
+    Boolean(defaults.sender.sender_address.trim()) &&
+    isExactMasterAddress(
+      defaults.sender.sender_subdistrict,
+      defaults.sender.sender_district_state,
+      defaults.sender.sender_province_city,
+      defaults.sender.sender_postalcode,
+    );
+
   const numericWeight = Number.parseInt(defaults.total_weight, 10) || 0;
   const weightSliderIdx = weightToSliderIndex(numericWeight);
   const weightSliderPercent =
@@ -388,12 +400,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
     <div className="pb-bottom-bar mx-auto flex w-full max-w-3xl flex-col gap-3.5">
       {/* STEP 1: ข้อมูลผู้ส่ง — Focus Block + Segmented Pill Control + Soft Filled Inputs */}
       {step === 1 && (
-        <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
+        <section className="theme-surface space-y-4 rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[16px] font-bold text-[#010101]">
+            <h2 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
               ข้อมูลผู้ส่ง
             </h2>
-            <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101]">
+            <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-2 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)]">
               <input
                 type="checkbox"
                 checked={defaults.useSameSenderForAll}
@@ -403,14 +415,14 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     useSameSenderForAll: e.target.checked,
                   })
                 }
-                className="h-4 w-4 rounded accent-[#D31924]"
+                className="h-4 w-4 rounded accent-[var(--color-brand-red-solid)]"
               />
               <span>ใช้ทุกรายการ</span>
             </label>
           </div>
 
           {/* One UI Full-Width Segmented Pill Control */}
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
             <button
               type="button"
               onClick={() => {
@@ -419,8 +431,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               }}
               className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                 !showSenderPaste
-                  ? "bg-[#141416] text-white"
-                  : "text-[#636366] active:bg-[#E6E6EA]"
+                  ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                  : "text-[var(--color-ink-secondary)] active:bg-[var(--color-oneui-press)]"
               }`}
             >
               <Camera className="h-4 w-4" strokeWidth={2} />
@@ -432,8 +444,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               onClick={() => setShowSenderPaste((v) => !v)}
               className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                 showSenderPaste
-                  ? "bg-[#141416] text-white"
-                  : "text-[#636366] active:bg-[#E6E6EA]"
+                  ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                  : "text-[var(--color-ink-secondary)] active:bg-[var(--color-oneui-press)]"
               }`}
             >
               <ClipboardPaste className="h-4 w-4" strokeWidth={2} />
@@ -442,7 +454,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
           </div>
 
           {hasSenderNotices && (
-            <div className="space-y-1.5 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5 text-xs text-[#B45309]">
+            <div className="space-y-1.5 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[var(--color-warning-border)] bg-[var(--color-warning-surface)] p-3.5 text-xs text-[var(--color-warning-ink)]">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2} />
@@ -454,7 +466,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     setSenderWarnings([]);
                     setSenderWeakLines([]);
                   }}
-                  className="min-h-[48px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]"
+                  className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] active:scale-[0.97]"
                 >
                   ตรวจแล้ว
                 </button>
@@ -474,8 +486,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
           {!defaults.sender.sender_subdistrict.trim() &&
             senderCandidates.length > 0 && (
-              <div className="space-y-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+              <div className="space-y-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[var(--color-warning-border)] bg-[var(--color-warning-surface)] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--color-warning-ink)]">
                   <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
                   <span>
                     เลือกตำบลผู้ส่ง รหัส{" "}
@@ -499,10 +511,10 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                           sender_postalcode: c.postalcode,
                         })
                       }
-                      className="min-h-[48px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97] active:bg-[#FDECEE]"
+                      className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-brand-red-tint)]"
                     >
                       {c.subdistrict}
-                      <span className="ml-1 text-[11px] font-normal text-[#8E8E93]">
+                      <span className="ml-1 text-[11px] font-normal text-[var(--color-ink-muted)]">
                         ({c.district})
                       </span>
                     </button>
@@ -512,26 +524,26 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             )}
 
           {showSenderPaste && (
-            <div className="space-y-3 rounded-[20px] bg-[#F1F3F6] p-3.5">
+            <div className="space-y-3 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-3.5">
               <textarea
                 rows={3}
                 value={senderPaste}
                 onChange={(e) => setSenderPaste(e.target.value)}
                 placeholder="วางชื่อ ที่อยู่ และเบอร์ผู้ส่งรวมกัน เช่น ปข.6 0917718542 154 ม.1 ถ.พหลโยธิน ต.นครสวรรค์ออก อ.เมือง นครสวรรค์ 60000"
-                className="w-full rounded-[16px] bg-white p-3.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                className="w-full rounded-[16px] bg-[var(--color-oneui-surface)] p-3.5 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowSenderPaste(false)}
-                  className="min-h-[48px] select-none rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#636366] active:scale-[0.97]"
+                  className="min-h-[48px] select-none rounded-full bg-[var(--color-oneui-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--color-ink-secondary)] active:scale-[0.97]"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="button"
                   onClick={handleSmartPasteSender}
-                  className="min-h-[48px] select-none rounded-full bg-[#141416] px-5 py-2.5 text-xs font-semibold text-white active:scale-[0.97]"
+                  className="min-h-[48px] select-none rounded-full bg-[var(--color-segment-active-bg)] px-5 py-2.5 text-xs font-semibold text-[var(--color-segment-active-ink)] active:scale-[0.97]"
                 >
                   แยกข้อมูล
                 </button>
@@ -541,8 +553,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
           <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                ชื่อผู้ส่ง <span className="text-[#D31924]">*</span>
+              <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                ชื่อผู้ส่ง <span className="text-[var(--color-brand-red)]">*</span>
               </label>
               <input
                 type="text"
@@ -554,13 +566,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   })
                 }
                 placeholder="เช่น ปข.6 หรือ ชื่อร้าน/หน่วยงาน"
-                className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                เบอร์โทรผู้ส่ง <span className="text-[#D31924]">*</span>
+              <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                เบอร์โทรผู้ส่ง <span className="text-[var(--color-brand-red)]">*</span>
               </label>
               <input
                 type="tel"
@@ -577,14 +589,14 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   );
                 }}
                 placeholder="0891234567 หรือ 021234567"
-                className="min-h-[48px] w-full select-text rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                className="min-h-[48px] w-full select-text rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+              <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                 ที่อยู่ผู้ส่ง (บ้านเลขที่ / หมู่ / ซอย / ถนน){" "}
-                <span className="text-[#D31924]">*</span>
+                <span className="text-[var(--color-brand-red)]">*</span>
               </label>
               <textarea
                 rows={3}
@@ -604,7 +616,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   e.currentTarget.style.height = `${Math.min(200, Math.max(96, e.currentTarget.scrollHeight))}px`;
                 }}
                 placeholder="เช่น 154 ม.1 ถ.พหลโยธิน อาคาร/ห้อง"
-                className="min-h-[96px] max-h-[200px] w-full resize-none rounded-[20px] bg-[#F1F3F6] px-4 py-3 text-[15px] leading-relaxed text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                className="min-h-[96px] max-h-[200px] w-full resize-none rounded-[20px] bg-[var(--color-oneui-surface-alt)] px-4 py-3 text-[15px] leading-relaxed text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
               />
             </div>
 
@@ -633,23 +645,23 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
       {/* STEP 2: เลือกบริการฝากส่ง — Borderless Unselected Tiles + Pill Search + Addon Focus Block */}
       {step === 2 && (
         <div className="space-y-3.5">
-          <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
+          <section className="theme-surface space-y-4 rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
             <div>
-              <h2 className="text-[16px] font-bold text-[#010101]">
+              <h2 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
                 เลือกบริการฝากส่ง
               </h2>
-              <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+              <p className="mt-0.5 text-[13px] text-[var(--color-ink-muted)]">
                 แตะบริการหลักที่ใช้ส่งในรอบนี้
               </p>
             </div>
 
             {isCustomServiceSelected && selectedService && (
-              <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[#FDECEE] px-4 py-3 ring-[1.5px] ring-[#D31924]">
+              <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[var(--color-brand-red-tint)] px-4 py-3 ring-[1.5px] ring-[var(--color-brand-red)]">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#A9121B]">
+                  <div className="text-[11px] font-semibold text-[var(--color-brand-red-on-tint)]">
                     บริการที่เลือก
                   </div>
-                  <div className="truncate text-[15px] font-bold text-[#010101]">
+                  <div className="truncate text-[15px] font-bold text-[var(--color-ink-primary)]">
                     {selectedService.nameTh}
                   </div>
                 </div>
@@ -658,11 +670,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     type="button"
                     onClick={() => toggleFavoriteService(selectedService.id)}
                     aria-label="เพิ่มเป็นรายการโปรด"
-                    className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-white text-[#636366] transition duration-200 active:scale-[0.95]"
+                    className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)] transition duration-200 active:scale-[0.95]"
                   >
                     <Star className="h-5 w-5" strokeWidth={2} />
                   </button>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D31924] text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-brand-red-solid)] text-white">
                     <Check className="h-4 w-4" strokeWidth={2.5} />
                   </span>
                 </div>
@@ -673,7 +685,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {favoriteServiceIds.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#010101]">
+                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-ink-primary)]">
                     <Star
                       className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]"
                       strokeWidth={2}
@@ -693,7 +705,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                       setServiceSheetFilter("fav");
                       setServiceSheetOpen(true);
                     }}
-                    className="rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#636366] active:scale-[0.97]"
+                    className="inline-flex min-h-[48px] select-none items-center rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-secondary)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                   >
                     จัดการ
                   </button>
@@ -713,20 +725,22 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => handleServiceChange(sid)}
                         className={`flex min-h-[60px] select-none items-center justify-between gap-2 rounded-[20px] px-3.5 py-3 text-left transition duration-200 active:scale-[0.97] ${
                           active
-                            ? "bg-[#FDECEE] ring-[1.5px] ring-[#D31924]"
-                            : "bg-[#F1F3F6] active:bg-[#E6E6EA]"
+                            ? "bg-[var(--color-brand-red-tint)] ring-[1.5px] ring-[var(--color-brand-red)]"
+                            : "bg-[var(--color-oneui-surface-alt)] active:bg-[var(--color-oneui-press)]"
                         }`}
                       >
                         <div className="min-w-0">
                           <div
                             className={`line-clamp-2 text-[13px] font-bold leading-snug sm:text-sm ${
-                              active ? "text-[#A9121B]" : "text-[#010101]"
+                              active
+                                ? "text-[var(--color-brand-red-on-tint)]"
+                                : "text-[var(--color-ink-primary)]"
                             }`}
                           >
                             {meta?.title || svc.nameTh}
                           </div>
                           {meta?.sub && (
-                            <div className="mt-0.5 truncate text-[11px] text-[#8E8E93]">
+                            <div className="mt-0.5 truncate text-[11px] text-[var(--color-ink-muted)]">
                               {meta.sub}
                             </div>
                           )}
@@ -734,7 +748,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                            active ? "bg-[#D31924] text-white" : "bg-white"
+                            active
+                              ? "bg-[var(--color-brand-red-solid)] text-white"
+                              : "bg-[var(--color-oneui-surface)]"
                           }`}
                         >
                           {active && (
@@ -752,7 +768,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {popularServicesWithoutFavs.length > 0 && (
               <div className="space-y-2">
                 {favoriteServiceIds.length > 0 && (
-                  <div className="text-[13px] font-medium text-[#636366]">
+                  <div className="text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     บริการยอดนิยม
                   </div>
                 )}
@@ -770,20 +786,22 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => handleServiceChange(sid)}
                         className={`flex min-h-[60px] select-none items-center justify-between gap-2 rounded-[20px] px-3.5 py-3 text-left transition duration-200 active:scale-[0.97] ${
                           active
-                            ? "bg-[#FDECEE] ring-[1.5px] ring-[#D31924]"
-                            : "bg-[#F1F3F6] active:bg-[#E6E6EA]"
+                            ? "bg-[var(--color-brand-red-tint)] ring-[1.5px] ring-[var(--color-brand-red)]"
+                            : "bg-[var(--color-oneui-surface-alt)] active:bg-[var(--color-oneui-press)]"
                         }`}
                       >
                         <div className="min-w-0">
                           <div
                             className={`line-clamp-2 text-[13px] font-bold leading-snug sm:text-sm ${
-                              active ? "text-[#A9121B]" : "text-[#010101]"
+                              active
+                                ? "text-[var(--color-brand-red-on-tint)]"
+                                : "text-[var(--color-ink-primary)]"
                             }`}
                           >
                             {meta?.title || svc.nameTh}
                           </div>
                           {meta?.sub && (
-                            <div className="mt-0.5 truncate text-[11px] text-[#8E8E93]">
+                            <div className="mt-0.5 truncate text-[11px] text-[var(--color-ink-muted)]">
                               {meta.sub}
                             </div>
                           )}
@@ -791,7 +809,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                            active ? "bg-[#D31924] text-white" : "bg-white"
+                            active
+                              ? "bg-[var(--color-brand-red-solid)] text-white"
+                              : "bg-[var(--color-oneui-surface)]"
                           }`}
                         >
                           {active && (
@@ -813,20 +833,19 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 setServiceSheetFilter("all");
                 setServiceSheetOpen(true);
               }}
-              className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA]"
+              className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <Search
-                  className="h-4 w-4 shrink-0 text-[#636366]"
+                  className="h-4 w-4 shrink-0 text-[var(--color-ink-secondary)]"
                   strokeWidth={2}
                 />
-                <span className="truncate text-[13px] font-semibold text-[#010101]">
-                  บริการอื่นทั้งหมด ({CMP_META.services.length}) ·
-                  กดดาวเพื่อปักหมุด
+                <span className="truncate text-[13px] font-semibold text-[var(--color-ink-primary)]">
+                  ค้นหาบริการอื่นทั้งหมด ({CMP_META.services.length} บริการ)
                 </span>
               </div>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-[#8E8E93]"
+                className="h-4 w-4 shrink-0 text-[var(--color-ink-muted)]"
                 strokeWidth={2}
               />
             </button>
@@ -834,25 +853,27 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
           {/* Collapsible Add-on Focus Block with Inset Dividers */}
           {compatibleAddons.length > 0 && (
-            <section className="overflow-hidden rounded-[26px] bg-white">
+            <section className="theme-surface overflow-hidden rounded-[26px] bg-[var(--color-oneui-surface)]">
               <button
                 type="button"
                 onClick={() => setAddonsExpanded((v) => !v)}
-                className="flex min-h-[56px] w-full select-none items-center justify-between gap-2 px-5 py-3.5 text-left active:bg-[#F1F3F6]/60"
+                className="flex min-h-[56px] w-full select-none items-center justify-between gap-2 px-5 py-3.5 text-left active:bg-[var(--color-oneui-surface-press)]"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-[15px] font-bold text-[#010101]">
+                  <span className="text-[15px] font-bold text-[var(--color-ink-primary)]">
                     บริการเสริม
                   </span>
-                  <span className="text-xs text-[#8E8E93]">(ไม่บังคับ)</span>
+                  <span className="text-xs text-[var(--color-ink-muted)]">
+                    (ไม่บังคับ)
+                  </span>
                   {activeAddonCount > 0 && (
-                    <span className="rounded-full bg-[#FDECEE] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#D31924]">
+                    <span className="rounded-full bg-[var(--color-brand-red-tint)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-brand-red)]">
                       เลือก {activeAddonCount}
                     </span>
                   )}
                 </div>
                 <ChevronDown
-                  className={`h-5 w-5 shrink-0 text-[#636366] transition-transform duration-200 ${
+                  className={`h-5 w-5 shrink-0 text-[var(--color-ink-secondary)] transition-transform duration-200 ${
                     addonsExpanded ? "rotate-180" : ""
                   }`}
                   strokeWidth={2}
@@ -867,23 +888,25 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     );
                     return (
                       <div key={addon.id}>
-                        <div className="mx-4 border-t border-[#E6E6EA]" />
+                        <div className="mx-4 border-t border-[var(--color-divider)]" />
                         <label
                           className={`flex min-h-[52px] cursor-pointer select-none items-center gap-3 px-5 py-3 transition duration-150 ${
-                            active ? "bg-[#FDECEE]/60" : "active:bg-[#F1F3F6]"
+                            active
+                              ? "bg-[var(--color-brand-red-tint)]/75"
+                              : "active:bg-[var(--color-oneui-surface-press)]"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={active}
                             onChange={() => toggleAddon(addon.id)}
-                            className="h-5 w-5 shrink-0 rounded accent-[#D31924]"
+                            className="h-5 w-5 shrink-0 rounded accent-[var(--color-brand-red-solid)]"
                           />
                           <span
                             className={`text-[13px] leading-snug sm:text-sm ${
                               active
-                                ? "font-bold text-[#A9121B]"
-                                : "font-medium text-[#010101]"
+                                ? "font-bold text-[var(--color-brand-red-on-tint)]"
+                                : "font-medium text-[var(--color-ink-primary)]"
                             }`}
                           >
                             {addon.nameTh}
@@ -903,12 +926,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
       {step === 3 && (
         <div className="space-y-3.5">
           {/* Weight Focus Block */}
-          <section className="space-y-3.5 rounded-[26px] bg-white p-5 sm:p-6">
+          <section className="theme-surface space-y-3.5 rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[16px] font-bold text-[#010101]">
-                น้ำหนักเริ่มต้น <span className="text-[#D31924]">*</span>
+              <h2 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
+                น้ำหนักเริ่มต้น <span className="text-[var(--color-brand-red)]">*</span>
               </h2>
-              <span className="text-xs text-[#8E8E93]">
+              <span className="text-xs text-[var(--color-ink-muted)]">
                 ปรับรายซองได้ภายหลัง
               </span>
             </div>
@@ -921,15 +944,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   value={defaults.total_weight}
                   onChange={(e) => handleWeightChange(e.target.value)}
                   placeholder="500"
-                  className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 pr-20 font-mono text-base font-bold tabular-nums text-[#010101] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                  className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 pr-20 font-mono text-base font-bold tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                 />
                 {weightKgLabel && (
-                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#636366]">
+                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full bg-[var(--color-oneui-surface)] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--color-ink-secondary)]">
                     {weightKgLabel}
                   </span>
                 )}
               </div>
-              <span className="shrink-0 text-[13px] font-semibold text-[#636366]">
+              <span className="shrink-0 text-[13px] font-semibold text-[var(--color-ink-secondary)]">
                 กรัม
               </span>
             </div>
@@ -946,15 +969,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   }
                   disabled={numericWeight <= WEIGHT_SLIDER_STOPS[0]}
                   aria-label="ลดน้ำหนัก"
-                  className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#010101] transition duration-200 active:scale-[0.95] active:bg-[#E6E6EA] disabled:opacity-40"
+                  className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] active:bg-[var(--color-oneui-press)] disabled:opacity-40"
                 >
                   <Minus className="h-5 w-5" strokeWidth={2} />
                 </button>
 
                 <div className="relative flex h-12 flex-1 items-center">
-                  <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                  <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]">
                     <div
-                      className="h-full rounded-full bg-[#D31924]"
+                      className="h-full rounded-full bg-[var(--color-brand-red)]"
                       style={{ width: `${weightSliderPercent}%` }}
                     />
                   </div>
@@ -985,13 +1008,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     )
                   }
                   aria-label="เพิ่มน้ำหนัก"
-                  className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#010101] transition duration-200 active:scale-[0.95] active:bg-[#E6E6EA]"
+                  className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] active:bg-[var(--color-oneui-press)]"
                 >
                   <Plus className="h-5 w-5" strokeWidth={2} />
                 </button>
               </div>
 
-              <div className="flex items-center justify-between px-[54px] font-mono text-[11px] font-medium tabular-nums text-[#8E8E93]">
+              <div className="flex items-center justify-between px-[54px] font-mono text-[11px] font-medium tabular-nums text-[var(--color-ink-muted)]">
                 <span>50 ก.</span>
                 <span>1 กก.</span>
                 <span>5 กก.</span>
@@ -1009,8 +1032,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onClick={() => handleWeightChange(w)}
                     className={`min-h-[44px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
                       active
-                        ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
-                        : "bg-[#F1F3F6] text-[#636366]"
+                        ? "bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]"
+                        : "bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)]"
                     }`}
                   >
                     {w} ก.
@@ -1021,30 +1044,30 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
           </section>
 
           {/* Box Size Focus Block */}
-          <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
+          <section className="theme-surface space-y-4 rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
             <div>
-              <h2 className="text-[16px] font-bold text-[#010101]">
+              <h2 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
                 ขนาดบรรจุภัณฑ์
               </h2>
               {selectedBox && selectedBox.width ? (
-                <p className="mt-0.5 font-mono text-xs tabular-nums text-[#8E8E93]">
+                <p className="mt-0.5 font-mono text-xs tabular-nums text-[var(--color-ink-muted)]">
                   {selectedBox.nameTh} · {selectedBox.width}×
                   {selectedBox.length}×{selectedBox.height} ซม.
                 </p>
               ) : (
-                <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+                <p className="mt-0.5 text-[13px] text-[var(--color-ink-muted)]">
                   เลือกกล่องหรือซองมาตรฐาน
                 </p>
               )}
             </div>
 
             {isCustomBoxFromList && selectedBox && (
-              <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[#FDECEE] px-4 py-3 ring-[1.5px] ring-[#D31924]">
+              <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[var(--color-brand-red-tint)] px-4 py-3 ring-[1.5px] ring-[var(--color-brand-red)]">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#A9121B]">
+                  <div className="text-[11px] font-semibold text-[var(--color-brand-red-on-tint)]">
                     บรรจุภัณฑ์ที่เลือก
                   </div>
-                  <div className="truncate text-[15px] font-bold text-[#010101]">
+                  <div className="truncate text-[15px] font-bold text-[var(--color-ink-primary)]">
                     {selectedBox.nameTh}
                   </div>
                 </div>
@@ -1053,11 +1076,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     type="button"
                     onClick={() => toggleFavoriteBox(selectedBox.id)}
                     aria-label="เพิ่มเป็นรายการโปรด"
-                    className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-white text-[#636366] transition duration-200 active:scale-[0.95]"
+                    className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)] transition duration-200 active:scale-[0.95]"
                   >
                     <Star className="h-5 w-5" strokeWidth={2} />
                   </button>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D31924] text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-brand-red-solid)] text-white">
                     <Check className="h-4 w-4" strokeWidth={2.5} />
                   </span>
                 </div>
@@ -1068,7 +1091,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {favoriteBoxIds.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#010101]">
+                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--color-ink-primary)]">
                     <Star
                       className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]"
                       strokeWidth={2}
@@ -1088,7 +1111,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                       setBoxSheetFilter("fav");
                       setBoxSheetOpen(true);
                     }}
-                    className="rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#636366] active:scale-[0.97]"
+                    className="inline-flex min-h-[48px] select-none items-center rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-secondary)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                   >
                     จัดการ
                   </button>
@@ -1109,15 +1132,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => onChange({ ...defaults, box_id: bid })}
                         className={`flex min-h-[58px] select-none flex-col items-center justify-center rounded-[20px] px-2 py-2.5 text-center transition duration-200 active:scale-[0.97] ${
                           active
-                            ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
-                            : "bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]"
+                            ? "bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]"
+                            : "bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-primary)] active:bg-[var(--color-oneui-press)]"
                         }`}
                       >
                         <span className="line-clamp-2 max-w-full text-[12px] font-bold leading-tight sm:text-[13px]">
                           {shortName}
                         </span>
                         {box.width && (
-                          <span className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[#8E8E93]">
+                          <span className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[var(--color-ink-muted)]">
                             {box.width}×{box.length}×{box.height}
                           </span>
                         )}
@@ -1132,7 +1155,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {popularBoxesWithoutFavs.length > 0 && (
               <div className="space-y-2">
                 {favoriteBoxIds.length > 0 && (
-                  <div className="text-[13px] font-medium text-[#636366]">
+                  <div className="text-[13px] font-medium text-[var(--color-ink-secondary)]">
                     ขนาดยอดนิยม
                   </div>
                 )}
@@ -1151,15 +1174,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => onChange({ ...defaults, box_id: bid })}
                         className={`flex min-h-[58px] select-none flex-col items-center justify-center rounded-[20px] px-2 py-2.5 text-center transition duration-200 active:scale-[0.97] ${
                           active
-                            ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
-                            : "bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]"
+                            ? "bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]"
+                            : "bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-primary)] active:bg-[var(--color-oneui-press)]"
                         }`}
                       >
                         <span className="max-w-full truncate text-[12px] font-bold leading-tight sm:text-[13px]">
                           {shortName}
                         </span>
                         {box.width && (
-                          <span className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[#8E8E93]">
+                          <span className="mt-0.5 max-w-full truncate font-mono text-[10px] tabular-nums text-[var(--color-ink-muted)]">
                             {box.width}×{box.length}×{box.height}
                           </span>
                         )}
@@ -1171,14 +1194,14 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             )}
 
             {defaults.box_id === "436" && (
-              <div className="rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5">
-                <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+              <div className="rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[var(--color-warning-border)] bg-[var(--color-warning-surface)] p-3.5">
+                <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--color-warning-ink)]">
                   <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2} />
                   ระบุขนาดกล่อง กว้าง × ยาว × สูง (ซม.)
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                    <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                       กว้าง
                     </label>
                     <input
@@ -1189,11 +1212,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onChange({ ...defaults, box_width: e.target.value })
                       }
                       placeholder="15"
-                      className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                    <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                       ยาว
                     </label>
                     <input
@@ -1204,11 +1227,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onChange({ ...defaults, box_length: e.target.value })
                       }
                       placeholder="20"
-                      className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                    <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                       สูง
                     </label>
                     <input
@@ -1219,7 +1242,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onChange({ ...defaults, box_height: e.target.value })
                       }
                       placeholder="10"
-                      className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-sm tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     />
                   </div>
                 </div>
@@ -1234,20 +1257,19 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 setBoxSheetFilter("all");
                 setBoxSheetOpen(true);
               }}
-              className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA]"
+              className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <Search
-                  className="h-4 w-4 shrink-0 text-[#636366]"
+                  className="h-4 w-4 shrink-0 text-[var(--color-ink-secondary)]"
                   strokeWidth={2}
                 />
-                <span className="truncate text-[13px] font-semibold text-[#010101]">
-                  บรรจุภัณฑ์อื่นทั้งหมด ({CMP_META.boxes.length}) ·
-                  กดดาวเพื่อปักหมุด
+                <span className="truncate text-[13px] font-semibold text-[var(--color-ink-primary)]">
+                  ค้นหาบรรจุภัณฑ์อื่นทั้งหมด ({CMP_META.boxes.length} แบบ)
                 </span>
               </div>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-[#8E8E93]"
+                className="h-4 w-4 shrink-0 text-[var(--color-ink-muted)]"
                 strokeWidth={2}
               />
             </button>
@@ -1255,26 +1277,26 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
         </div>
       )}
 
-      {/* STEP 4: เก็บเงินปลายทาง COD — One UI Focus Blocks + Segmented Pill Control (design.md 7.4) */}
+      {/* STEP 4: เก็บเงินปลายทาง COD — One UI 9 Focus Blocks + Segmented Pill Control (design.md 7.4) */}
       {step === 4 && (
         <div className="space-y-3.5">
-          <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
+          <section className="theme-surface space-y-4 rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-[16px] font-bold text-[#010101]">
+                <h2 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
                   เก็บเงินปลายทาง (COD)
                 </h2>
-                <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+                <p className="mt-0.5 text-[13px] text-[var(--color-ink-muted)]">
                   เลือกว่าพัสดุรอบนี้มีการเก็บเงินปลายทางหรือไม่
                 </p>
               </div>
               {codAddon ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#15803D]">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-success-bg)] px-3 py-1 text-[11px] font-semibold text-[var(--color-success-ink)]">
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
                   <span>รองรับ COD</span>
                 </span>
               ) : (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#8E8E93]">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] px-3 py-1 text-[11px] font-semibold text-[var(--color-ink-muted)]">
                   <AlertCircle className="h-3.5 w-3.5" strokeWidth={2} />
                   <span>บริการนี้ไม่รองรับ COD</span>
                 </span>
@@ -1282,7 +1304,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             </div>
 
             {/* Full-Width One UI Segmented Pill Control */}
-            <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
               <button
                 type="button"
                 onClick={() =>
@@ -1293,8 +1315,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 }
                 className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
                   !defaults.codDefaults.hasCod
-                    ? "bg-[#141416] text-white"
-                    : "text-[#636366]"
+                    ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                    : "text-[var(--color-ink-secondary)]"
                 }`}
               >
                 {!defaults.codDefaults.hasCod && (
@@ -1319,8 +1341,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 }
                 className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
                   defaults.codDefaults.hasCod
-                    ? "bg-[#D31924] text-white"
-                    : "text-[#636366]"
+                    ? "bg-[var(--color-brand-red-solid)] text-white"
+                    : "text-[var(--color-ink-secondary)]"
                 }`}
               >
                 {defaults.codDefaults.hasCod && (
@@ -1331,15 +1353,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             </div>
 
             {!defaults.codDefaults.hasCod ? (
-              <div className="flex items-start gap-3 rounded-[20px] bg-[#F1F3F6] p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#636366]">
+              <div className="flex items-start gap-3 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)]">
                   <Banknote className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[14px] font-bold text-[#010101]">
+                  <div className="text-[14px] font-bold text-[var(--color-ink-primary)]">
                     ไม่เปิด COD เริ่มต้นในรอบนี้
                   </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#636366]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-ink-secondary)]">
                     หากหน้าซองมีข้อความ COD ระบบจะตรวจจับและเติมยอดเงินให้อัตโนมัติ หรือเปิดเพิ่มทีละซองได้ภายหลัง
                   </p>
                 </div>
@@ -1348,8 +1370,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="space-y-4 pt-1">
                 <div className="grid gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                      เบอร์ Wallet@Post <span className="text-[#D31924]">*</span>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                      เบอร์ Wallet@Post{" "}
+                      <span className="text-[var(--color-brand-red)]">*</span>
                     </label>
                     <input
                       type="tel"
@@ -1367,9 +1390,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         });
                       }}
                       placeholder="0891234567"
-                      className="min-h-[48px] w-full select-text rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full select-text rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     />
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#B45309]">
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-warning-ink)]">
                       <AlertTriangle
                         className="h-3.5 w-3.5 shrink-0"
                         strokeWidth={2}
@@ -1381,7 +1404,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                    <label className="mb-1.5 block text-[13px] font-medium text-[var(--color-ink-secondary)]">
                       ชื่อสินค้าเริ่มต้น
                     </label>
                     <input
@@ -1397,17 +1420,17 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         })
                       }
                       placeholder="เสื้อผ้า, อาหารแห้ง"
-                      className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:bg-[var(--color-oneui-surface-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-3 rounded-[20px] bg-[#F1F3F6] p-4">
+                <div className="space-y-3 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-4">
                   <div className="space-y-2">
-                    <div className="text-[13px] font-bold text-[#010101]">
+                    <div className="text-[13px] font-bold text-[var(--color-ink-primary)]">
                       รายละเอียดสินค้า (ขนาด / สี / ปริมาตร)
                     </div>
-                    <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">
+                    <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface)] p-1">
                       <button
                         type="button"
                         onClick={() =>
@@ -1421,8 +1444,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         }
                         className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                           defaults.codDefaults.codDetailMode === "shared"
-                            ? "bg-[#141416] text-white"
-                            : "text-[#636366]"
+                            ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                            : "text-[var(--color-ink-secondary)]"
                         }`}
                       >
                         ใช้ค่าเดียวกัน
@@ -1440,8 +1463,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         }
                         className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                           defaults.codDefaults.codDetailMode === "per-item"
-                            ? "bg-[#141416] text-white"
-                            : "text-[#636366]"
+                            ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                            : "text-[var(--color-ink-secondary)]"
                         }`}
                       >
                         แยกทีละซอง
@@ -1452,7 +1475,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   {defaults.codDefaults.codDetailMode === "shared" ? (
                     <div className="grid gap-2.5 sm:grid-cols-3">
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                        <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                           ขนาด
                         </label>
                         <input
@@ -1468,11 +1491,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             })
                           }
                           placeholder="มาตรฐาน / M"
-                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                          className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                        <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                           สี
                         </label>
                         <input
@@ -1488,11 +1511,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             })
                           }
                           placeholder="คละสี / ดำ"
-                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                          className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                        <label className="mb-1 block text-[11px] font-semibold text-[var(--color-ink-secondary)]">
                           น้ำหนัก/ปริมาตร (กรัม)
                         </label>
                         <input
@@ -1514,12 +1537,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             });
                           }}
                           placeholder={defaults.total_weight || "500"}
-                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                          className="min-h-[48px] w-full rounded-[18px] bg-[var(--color-oneui-surface)] px-3.5 py-2 font-mono text-[15px] tabular-nums text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                         />
                       </div>
                     </div>
                   ) : (
-                    <p className="text-xs leading-relaxed text-[#636366]">
+                    <p className="text-xs leading-relaxed text-[var(--color-ink-secondary)]">
                       เมื่อสแกนพบซอง COD จะมีช่องกรอกขนาด สี และน้ำหนักแยกทีละซอง
                     </p>
                   )}
@@ -1529,55 +1552,67 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
           </section>
 
           {/* Focus Block 2: สรุปค่าเริ่มต้นก่อนเริ่มสแกน (Pre-Scan Summary) */}
-          <section className="rounded-[26px] bg-white p-5 sm:p-6">
+          <section className="theme-surface rounded-[26px] bg-[var(--color-oneui-surface)] p-5 sm:p-6">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-[#010101]">
+              <h3 className="text-[15px] font-bold text-[var(--color-ink-primary)]">
                 สรุปค่าเริ่มต้นรอบนี้
               </h3>
-              <span className="rounded-full bg-[#F1F3F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#636366]">
-                พร้อมสแกนผู้รับ
-              </span>
+              {senderReady ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-success-ink)]">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>ข้อมูลผู้ส่งครบ</span>
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-warning-ink)]">
+                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>รอข้อมูลผู้ส่ง</span>
+                </span>
+              )}
             </div>
 
-            <div className="divide-y divide-[#E6E6EA]">
+            <div className="divide-y divide-[var(--color-divider)]">
               <div className="flex items-center gap-3 py-2.5 first:pt-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)]">
                   <User className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-[#8E8E93]">ผู้ส่ง</div>
-                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                  <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">
+                    ผู้ส่ง
+                  </div>
+                  <div className="truncate text-[13px] font-semibold text-[var(--color-ink-primary)]">
                     {defaults.sender.sender_name.trim() || "ยังไม่กรอกชื่อผู้ส่ง"}
                   </div>
                 </div>
                 {defaults.sender.sender_postalcode && (
-                  <span className="shrink-0 rounded-full bg-[#F1F3F6] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#636366]">
+                  <span className="shrink-0 rounded-full bg-[var(--color-oneui-surface-alt)] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--color-ink-secondary)]">
                     {defaults.sender.sender_postalcode}
                   </span>
                 )}
               </div>
 
               <div className="flex items-center gap-3 py-2.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)]">
                   <Truck className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-[#8E8E93]">บริการฝากส่ง</div>
-                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                  <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">
+                    บริการฝากส่ง
+                  </div>
+                  <div className="truncate text-[13px] font-semibold text-[var(--color-ink-primary)]">
                     {selectedService?.nameTh || defaults.service_no}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 py-2.5 last:pb-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)]">
                   <Package className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium text-[#8E8E93]">
+                  <div className="text-[11px] font-medium text-[var(--color-ink-muted)]">
                     บรรจุภัณฑ์และน้ำหนัก
                   </div>
-                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                  <div className="truncate text-[13px] font-semibold text-[var(--color-ink-primary)]">
                     {selectedBox?.nameTh || defaults.box_id} ·{" "}
                     <span className="font-mono tabular-nums">
                       {defaults.total_weight || "500"} ก.
@@ -1590,12 +1625,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
         </div>
       )}
 
-      {/* One UI Floating Pill Bottom Action Bar — switches to in-flow when keyboard opens so "ถัดไป" never disappears */}
+      {/* One UI 9 Floating Pill Bottom Action Bar — switches to in-flow when keyboard opens so "ถัดไป" never disappears */}
       <div
         className={
           keyboardOpen
             ? "pt-1"
-            : "fixed inset-x-0 bottom-0 z-30 bg-[#F6F6F8] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0"
+            : "fixed inset-x-0 bottom-0 z-30 bg-[var(--color-oneui-canvas)] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0"
         }
       >
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5">
@@ -1603,7 +1638,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             <button
               type="button"
               onClick={onPrev}
-              className="inline-flex min-h-[50px] select-none items-center justify-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+              className="theme-surface inline-flex min-h-[50px] select-none items-center justify-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-2.5 text-[15px] font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]"
             >
               <ArrowLeft className="h-5 w-5" strokeWidth={2} />
               <span>ย้อนกลับ</span>
@@ -1615,7 +1650,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
           <button
             type="button"
             onClick={onNext}
-            className="inline-flex min-h-[50px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-6 py-2.5 text-[15px] font-semibold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] sm:flex-none"
+            className="inline-flex min-h-[50px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-6 py-2.5 text-[15px] font-semibold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] sm:flex-none"
           >
             <span>{nextLabel}</span>
             <ArrowRight className="h-5 w-5" strokeWidth={2} />
@@ -1627,26 +1662,26 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
       {serviceSheetOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/45 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4"
             onClick={() => setServiceSheetOpen(false)}
           >
             <div
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:rounded-[26px]"
+              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl sm:rounded-[26px] sm:border"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-                <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+                <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
               </div>
 
               <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
-                <h3 className="text-[16px] font-bold text-[#010101]">
+                <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
                   เลือกบริการฝากส่ง ({CMP_META.services.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => setServiceSheetOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>
@@ -1655,7 +1690,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="shrink-0 space-y-2.5 px-4 pb-3">
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8E8E93]"
+                    className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-ink-muted)]"
                     strokeWidth={2}
                   />
                   <input
@@ -1664,18 +1699,18 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onChange={(e) => setServiceSearch(e.target.value)}
                     placeholder="พิมพ์ชื่อบริการ เช่น EMS, ลงทะเบียน, พัสดุ"
                     autoFocus
-                    className="min-h-[48px] w-full rounded-full bg-[#F1F3F6] py-2 pl-11 pr-4 text-[15px] text-[#010101] placeholder:text-[#8E8E93] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    className="min-h-[48px] w-full rounded-full bg-[var(--color-oneui-surface-alt)] py-2 pl-11 pr-4 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:bg-[var(--color-oneui-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
                   <button
                     type="button"
                     onClick={() => setServiceSheetFilter("all")}
                     className={`min-h-[48px] select-none rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
                       serviceSheetFilter === "all"
-                        ? "bg-[#141416] text-white"
-                        : "text-[#636366]"
+                        ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                        : "text-[var(--color-ink-secondary)]"
                     }`}
                   >
                     ทั้งหมด ({CMP_META.services.length})
@@ -1685,8 +1720,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onClick={() => setServiceSheetFilter("fav")}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
                       serviceSheetFilter === "fav"
-                        ? "bg-[#141416] text-white"
-                        : "text-[#636366]"
+                        ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                        : "text-[var(--color-ink-secondary)]"
                     }`}
                   >
                     <Star
@@ -1706,7 +1741,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
               <div className="scroll-touch flex-1 pb-safe">
                 {filteredServices.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-[#8E8E93]">
+                  <div className="p-6 text-center text-xs text-[var(--color-ink-muted)]">
                     {serviceSheetFilter === "fav"
                       ? 'ยังไม่มีรายการโปรด แตะแท็บ "ทั้งหมด" แล้วกดรูปดาวเพื่อปักหมุด'
                       : "ไม่พบบริการที่ค้นหา"}
@@ -1718,11 +1753,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     return (
                       <div key={s.id}>
                         {idx > 0 && (
-                          <div className="mx-4 border-t border-[#E6E6EA]" />
+                          <div className="mx-4 border-t border-[var(--color-divider)]" />
                         )}
                         <div
                           className={`flex min-h-[56px] items-center gap-2 pr-3 pl-5 transition duration-150 ${
-                            active ? "bg-[#FDECEE]" : "bg-white"
+                            active
+                              ? "bg-[var(--color-brand-red-tint)]"
+                              : "bg-[var(--color-oneui-surface-elevated)]"
                           }`}
                         >
                           <button
@@ -1737,20 +1774,20 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                               <div
                                 className={`text-[14px] leading-snug ${
                                   active
-                                    ? "font-bold text-[#A9121B]"
-                                    : "font-medium text-[#010101]"
+                                    ? "font-bold text-[var(--color-brand-red-on-tint)]"
+                                    : "font-medium text-[var(--color-ink-primary)]"
                                 }`}
                               >
                                 {s.nameTh}
                               </div>
                               {s.nameEn && (
-                                <div className="truncate text-[11px] text-[#8E8E93]">
+                                <div className="truncate text-[11px] text-[var(--color-ink-muted)]">
                                   {s.nameEn}
                                 </div>
                               )}
                             </div>
                             {active && (
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D31924] text-white">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-red-solid)] text-white">
                                 <Check
                                   className="h-3.5 w-3.5"
                                   strokeWidth={2.5}
@@ -1767,13 +1804,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                                 ? "เอาออกจากรายการโปรด"
                                 : "เพิ่มเป็นรายการโปรด"
                             }
-                            className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] transition duration-200 active:scale-[0.95]"
+                            className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] transition duration-200 active:scale-[0.95]"
                           >
                             <Star
                               className={`h-5 w-5 ${
                                 isFav
                                   ? "fill-[#F59E0B] text-[#F59E0B]"
-                                  : "text-[#8E8E93]"
+                                  : "text-[var(--color-ink-muted)]"
                               }`}
                               strokeWidth={2}
                             />
@@ -1793,26 +1830,26 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
       {boxSheetOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/45 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4"
             onClick={() => setBoxSheetOpen(false)}
           >
             <div
-              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:rounded-[26px]"
+              className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl sm:rounded-[26px] sm:border"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-                <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+                <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
               </div>
 
               <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
-                <h3 className="text-[16px] font-bold text-[#010101]">
+                <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
                   เลือกขนาดบรรจุภัณฑ์ ({CMP_META.boxes.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => setBoxSheetOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>
@@ -1821,7 +1858,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="shrink-0 space-y-2.5 px-4 pb-3">
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8E8E93]"
+                    className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-ink-muted)]"
                     strokeWidth={2}
                   />
                   <input
@@ -1830,18 +1867,18 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onChange={(e) => setBoxSearch(e.target.value)}
                     placeholder="พิมพ์เช่น ซอง, กล่อง, ผลไม้"
                     autoFocus
-                    className="min-h-[48px] w-full rounded-full bg-[#F1F3F6] py-2 pl-11 pr-4 text-[15px] text-[#010101] placeholder:text-[#8E8E93] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    className="min-h-[48px] w-full rounded-full bg-[var(--color-oneui-surface-alt)] py-2 pl-11 pr-4 text-[15px] text-[var(--color-ink-primary)] placeholder:text-[var(--color-ink-muted)] focus:bg-[var(--color-oneui-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-red)]"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
                   <button
                     type="button"
                     onClick={() => setBoxSheetFilter("all")}
                     className={`min-h-[48px] select-none rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
                       boxSheetFilter === "all"
-                        ? "bg-[#141416] text-white"
-                        : "text-[#636366]"
+                        ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                        : "text-[var(--color-ink-secondary)]"
                     }`}
                   >
                     ทั้งหมด ({CMP_META.boxes.length})
@@ -1851,8 +1888,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onClick={() => setBoxSheetFilter("fav")}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
                       boxSheetFilter === "fav"
-                        ? "bg-[#141416] text-white"
-                        : "text-[#636366]"
+                        ? "bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]"
+                        : "text-[var(--color-ink-secondary)]"
                     }`}
                   >
                     <Star
@@ -1872,7 +1909,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
               <div className="scroll-touch flex-1 pb-safe">
                 {filteredBoxes.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-[#8E8E93]">
+                  <div className="p-6 text-center text-xs text-[var(--color-ink-muted)]">
                     {boxSheetFilter === "fav"
                       ? 'ยังไม่มีรายการโปรด แตะแท็บ "ทั้งหมด" แล้วกดรูปดาวเพื่อปักหมุด'
                       : "ไม่พบบรรจุภัณฑ์ที่ค้นหา"}
@@ -1884,11 +1921,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     return (
                       <div key={b.id}>
                         {idx > 0 && (
-                          <div className="mx-4 border-t border-[#E6E6EA]" />
+                          <div className="mx-4 border-t border-[var(--color-divider)]" />
                         )}
                         <div
                           className={`flex min-h-[56px] items-center gap-2 pr-3 pl-5 transition duration-150 ${
-                            active ? "bg-[#FDECEE]" : "bg-white"
+                            active
+                              ? "bg-[var(--color-brand-red-tint)]"
+                              : "bg-[var(--color-oneui-surface-elevated)]"
                           }`}
                         >
                           <button
@@ -1903,20 +1942,20 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                               <div
                                 className={`text-[14px] leading-snug ${
                                   active
-                                    ? "font-bold text-[#A9121B]"
-                                    : "font-medium text-[#010101]"
+                                    ? "font-bold text-[var(--color-brand-red-on-tint)]"
+                                    : "font-medium text-[var(--color-ink-primary)]"
                                 }`}
                               >
                                 {b.nameTh}
                               </div>
                               {b.width && (
-                                <div className="font-mono text-[11px] tabular-nums text-[#8E8E93]">
+                                <div className="font-mono text-[11px] tabular-nums text-[var(--color-ink-muted)]">
                                   {b.width} × {b.length} × {b.height} ซม.
                                 </div>
                               )}
                             </div>
                             {active && (
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D31924] text-white">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-red-solid)] text-white">
                                 <Check
                                   className="h-3.5 w-3.5"
                                   strokeWidth={2.5}
@@ -1933,13 +1972,13 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                                 ? "เอาออกจากรายการโปรด"
                                 : "เพิ่มเป็นรายการโปรด"
                             }
-                            className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] transition duration-200 active:scale-[0.95]"
+                            className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] transition duration-200 active:scale-[0.95]"
                           >
                             <Star
                               className={`h-5 w-5 ${
                                 isFav
                                   ? "fill-[#F59E0B] text-[#F59E0B]"
-                                  : "text-[#8E8E93]"
+                                  : "text-[var(--color-ink-muted)]"
                               }`}
                               strokeWidth={2}
                             />

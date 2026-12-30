@@ -180,19 +180,21 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
   const reticleColor = successFlash ? '#22C55E' : busy ? '#D31924' : '#FFFFFF';
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/55 sm:items-center sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:rounded-[26px]">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl sm:rounded-[26px] sm:border">
         <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+          <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
         </div>
 
         <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
-          <h3 className="text-[16px] font-bold text-[#010101]">สแกนข้อมูลผู้ส่ง</h3>
+          <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
+            สแกนข้อมูลผู้ส่ง
+          </h3>
           <button
             type="button"
             onClick={handleClose}
             aria-label="ปิด"
-            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -203,7 +205,7 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
             onClick={() => {
               if (cameraActive && !busy) void triggerRefocus();
             }}
-            className="relative aspect-[4/3] max-h-[48dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]"
+            className="relative aspect-[4/3] max-h-[48dvh] w-full overflow-hidden rounded-[22px] border border-[var(--color-oneui-rim)] bg-[#000000]"
           >
             <video
               ref={videoRef}
@@ -276,54 +278,65 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
 
             {busy && !successFlash && (
               <div className="absolute inset-0 z-25 flex items-center justify-center bg-[#141416]/70">
-                <div className="mx-4 flex w-full max-w-[240px] flex-col items-center rounded-[26px] bg-white px-5 py-4 text-center shadow-2xl">
-                  <Loader2 className="h-8 w-8 animate-spin text-[#D31924]" strokeWidth={2} />
-                  <div className="mt-2.5 text-sm font-bold text-[#010101]">
+                <div className="mx-4 flex w-full max-w-[240px] flex-col items-center rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-4 text-center shadow-2xl">
+                  <Loader2
+                    className="h-8 w-8 animate-spin text-[var(--color-brand-red)]"
+                    strokeWidth={2}
+                  />
+                  <div className="mt-2.5 text-sm font-bold text-[var(--color-ink-primary)]">
                     กำลังอ่านข้อมูลผู้ส่ง
                   </div>
-                  <div className="mt-1 text-xs text-[#636366]">{statusText}</div>
+                  <div className="mt-1 text-xs text-[var(--color-ink-secondary)]">{statusText}</div>
                 </div>
               </div>
             )}
 
             {successFlash && (
               <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#141416]/45">
-                <div className="animate-check-pop flex flex-col items-center rounded-[26px] bg-white px-6 py-5 shadow-2xl">
-                  <CheckCircle2 className="h-11 w-11 text-[#15803D]" strokeWidth={2} />
-                  <div className="mt-2 text-sm font-bold text-[#010101]">อ่านข้อมูลผู้ส่งสำเร็จ</div>
+                <div className="animate-check-pop flex flex-col items-center rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-6 py-5 shadow-2xl">
+                  <CheckCircle2
+                    className="h-11 w-11 text-[var(--color-success-ink)]"
+                    strokeWidth={2}
+                  />
+                  <div className="mt-2 text-sm font-bold text-[var(--color-ink-primary)]">
+                    อ่านข้อมูลผู้ส่งสำเร็จ
+                  </div>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        <div className="shrink-0 space-y-2.5 border-t border-[#E6E6EA] bg-white px-4 pt-2.5 pb-safe">
-          <div className="flex items-center justify-between gap-2 px-1 text-xs text-[#636366]">
+        <div className="shrink-0 space-y-2.5 border-t border-[var(--color-divider)] bg-[var(--color-oneui-surface-elevated)] px-4 pt-2.5 pb-safe">
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-[var(--color-ink-secondary)]">
             <span className="inline-flex min-w-0 items-center gap-1.5">
               {busy && (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#D31924]" strokeWidth={2} />
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[var(--color-brand-red)]"
+                  strokeWidth={2}
+                />
               )}
               <span className="truncate">{statusText}</span>
             </span>
             {progressPct > 0 && (
-              <span className="shrink-0 font-mono font-bold tabular-nums text-[#010101]">
+              <span className="shrink-0 font-mono font-bold tabular-nums text-[var(--color-ink-primary)]">
                 {progressPct}%
               </span>
             )}
           </div>
 
           {progressPct > 0 && (
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]">
               <div
-                className="h-full rounded-full bg-[#D31924] transition-all duration-150"
+                className="h-full rounded-full bg-[var(--color-brand-red)] transition-[width] duration-150"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           )}
 
           <div className="flex items-stretch gap-2.5">
-            <label className="inline-flex min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-[13px] font-semibold text-[#010101] active:scale-[0.97]">
-              <ImagePlus className="h-5 w-5 text-[#636366]" strokeWidth={2} />
+            <label className="inline-flex min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]">
+              <ImagePlus className="h-5 w-5 text-[var(--color-ink-secondary)]" strokeWidth={2} />
               <span>เลือกรูป</span>
               <input
                 type="file"
@@ -339,7 +352,7 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
                 type="button"
                 disabled={busy}
                 onClick={handleCapture}
-                className="inline-flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
+                className="inline-flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)]"
               >
                 {busy ? (
                   <>
@@ -354,7 +367,7 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
                 )}
               </button>
             ) : (
-              <label className="inline-flex min-h-[52px] flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]">
+              <label className="inline-flex min-h-[52px] flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]">
                 {busy ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" strokeWidth={2} />

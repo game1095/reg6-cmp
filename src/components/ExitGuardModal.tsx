@@ -26,32 +26,32 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/50 p-4 pb-safe sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] p-4 pb-safe sm:items-center"
       onClick={onCancel}
     >
-      {/* One UI Bottom-Anchored Floating Dialog (scrollable on very short/landscape screens) */}
+      {/* One UI 9 Bottom-Anchored Floating Dialog (scrollable on very short/landscape screens) */}
       <div
-        className="scroll-touch max-h-[90dvh] w-full max-w-md rounded-[26px] bg-white p-5 shadow-2xl"
+        className="scroll-touch max-h-[90dvh] w-full max-w-md rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-warning-bg)] text-[var(--color-warning-ink)]">
             <AlertTriangle className="h-5 w-5" strokeWidth={2} />
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="ปิด"
-            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
         </div>
 
-        <h3 className="mt-3 text-[16px] font-bold text-[#010101]">
+        <h3 className="mt-3 text-[16px] font-bold text-[var(--color-ink-primary)]">
           ยังไม่ได้ส่งออก (<span className="font-mono tabular-nums">{itemCount}</span> รายการ)
         </h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-[#636366]">
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--color-ink-secondary)]">
           ระบบไม่เก็บประวัติการใช้งาน หากล้างข้อมูลตอนนี้รายการทั้งหมดจะหายทันที
         </p>
 
@@ -61,7 +61,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
               <button
                 type="button"
                 onClick={onDownloadNow}
-                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[#D31924] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]"
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]"
               >
                 <Download className="h-5 w-5" strokeWidth={2} />
                 ดาวน์โหลด Excel ก่อนออก
@@ -71,7 +71,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
                 <button
                   type="button"
                   onClick={onOpenEmail}
-                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[#141416] px-3 py-2.5 text-xs font-bold text-white transition duration-200 active:scale-[0.97]"
+                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-segment-active-bg)] px-3 py-2.5 text-xs font-bold text-[var(--color-segment-active-ink)] transition duration-200 active:scale-[0.97]"
                 >
                   <Mail className="h-4 w-4" strokeWidth={2} />
                   ส่งอีเมล
@@ -80,7 +80,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
                 <button
                   type="button"
                   onClick={onConfirmDiscard}
-                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[#F1F3F6] px-3 py-2.5 text-xs font-bold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-3 py-2.5 text-xs font-bold text-[var(--color-destructive-ink)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={2} />
                   ล้างข้อมูลทิ้ง
@@ -92,7 +92,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenEmail}
-                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[#D31924] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]"
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]"
               >
                 กลับไปแก้ไขรายการที่ไม่ครบ
               </button>
@@ -100,7 +100,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
               <button
                 type="button"
                 onClick={onConfirmDiscard}
-                className="flex min-h-[48px] w-full select-none items-center justify-center gap-1.5 rounded-full bg-[#F1F3F6] py-2.5 text-xs font-bold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] py-2.5 text-xs font-bold text-[var(--color-destructive-ink)] transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={2} />
                 ล้างข้อมูลทิ้งทั้งหมด

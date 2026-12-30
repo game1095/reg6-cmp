@@ -5,7 +5,6 @@ import {
   Camera,
   ClipboardList,
   ClipboardPaste,
-  Lock,
   LogOut,
   Maximize2,
   Minimize2,
@@ -14,14 +13,17 @@ import {
 import { BatchSetupPanel } from './components/BatchSetupPanel';
 import { CameraRecentResults } from './components/CameraRecentResults';
 import { CameraScanner } from './components/CameraScanner';
+import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { ExitGuardModal } from './components/ExitGuardModal';
 import { ExportStepView } from './components/ExportStepView';
 import { ItemEditorModal, type ItemEditorMode } from './components/ItemEditorModal';
 import { ShipmentList } from './components/ShipmentList';
 import { SmartPastePanel } from './components/SmartPastePanel';
 import { StepHeaderBar, type StepMeta, type WizardStep } from './components/StepHeaderBar';
+import { ThemeSwitch } from './components/ThemeSwitch';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
+import { useTheme } from './hooks/useTheme';
 import { downloadCmpExcel } from './lib/excelExport';
 import { clearOcrMemory, isOcrReady, warmUpOcr } from './lib/ocrEngine';
 import { getBoxById, getServiceById, isExactMasterAddress } from './lib/masterData';
@@ -47,6 +49,7 @@ import type {
 export function App() {
   const keyboardOpen = useKeyboardOpen();
   const { isFullscreen, canToggle: canToggleFullscreen, toggleFullscreen } = useFullscreen();
+  const { isDark, toggleTheme } = useTheme();
 
   // Zero-history: all data resides strictly in React RAM state and clears on exit/refresh.
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
@@ -69,6 +72,7 @@ export function App() {
   const [skippedReviewIds, setSkippedReviewIds] = useState<Set<string>>(() => new Set());
 
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isExported, setIsExported] = useState(true);
   const [showExitGuard, setShowExitGuard] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -388,12 +392,18 @@ export function App() {
           setActiveEditorId(null);
         }
       }
+      showToast('ลบรายการแล้ว');
     },
-    [activeEditorId, advanceReviewQueue, commitItems, editorMode],
+    [activeEditorId, advanceReviewQueue, commitItems, editorMode, showToast],
   );
+
+  const handleRequestDeleteItem = useCallback((id: string) => {
+    setPendingDeleteId(id);
+  }, []);
 
   const handlePauseBatchReview = useCallback(() => {
     setActiveEditorId(null);
+    setPendingDeleteId(null);
     setPendingExportAfterReview(false);
     setEditorMode('edit');
     setCurrentStep(5);
@@ -419,6 +429,16 @@ export function App() {
     () => exportReadyItems.find((it) => it.id === activeEditorId) || null,
     [exportReadyItems, activeEditorId],
   );
+
+  const pendingDeleteTarget = useMemo(() => {
+    if (!pendingDeleteId) return null;
+    const idx = exportReadyItems.findIndex((it) => it.id === pendingDeleteId);
+    if (idx < 0) return null;
+    return {
+      item: exportReadyItems[idx],
+      orderNumber: exportReadyItems.length - idx,
+    };
+  }, [exportReadyItems, pendingDeleteId]);
 
   const incompleteCount = useMemo(
     () =>
@@ -450,6 +470,7 @@ export function App() {
     skippedRef.current = new Set();
     setSkippedReviewIds(new Set());
     setActiveEditorId(null);
+    setPendingDeleteId(null);
     setPendingExportAfterReview(false);
     setIsExported(true);
     setShowExitGuard(false);
@@ -574,35 +595,35 @@ export function App() {
   const getLatestItems = useCallback(() => itemsRef.current, []);
 
   return (
-    <div className="flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip bg-[#F6F6F8] text-[#010101]">
-      {/* Canvas-Blended One UI Header (compact on mobile) */}
-      <header className="bg-[#F6F6F8] pt-safe">
+    <div className="theme-surface flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip bg-[var(--color-oneui-canvas)] text-[var(--color-ink-primary)]">
+      {/* Canvas-Blended One UI 9 Header (compact on mobile) */}
+      <header className="theme-surface bg-[var(--color-oneui-canvas)] pt-safe">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 pt-2.5 pb-1 sm:px-6 sm:pt-3.5 sm:pb-1.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D31924] text-white sm:h-9 sm:w-9">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-red-solid)] text-white sm:h-9 sm:w-9">
               <ScanText className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2} />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h1 className="truncate text-[20px] font-bold leading-tight tracking-tight text-[#010101]">
-                  CMP Smart Scanner
-                </h1>
-              </div>
-              <div className="flex items-center gap-1 text-[11px] font-medium text-[#636366]">
-                <Lock className="h-3 w-3 shrink-0" strokeWidth={2} />
-                <span className="truncate">ไม่เก็บประวัติการใช้งาน</span>
-              </div>
-            </div>
+            <h1 className="min-w-0 truncate text-[17px] font-bold leading-tight tracking-tight text-[var(--color-ink-primary)] sm:text-[20px]">
+              CMP Smart Scanner
+            </h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeSwitch
+              isDark={isDark}
+              onToggle={(origin) => {
+                toggleTheme(origin);
+                showToast(isDark ? 'เปลี่ยนเป็นโหมดสว่างแล้ว' : 'เปลี่ยนเป็นโหมดมืดแล้ว');
+              }}
+            />
+
             {canToggleFullscreen && (
               <button
                 type="button"
                 onClick={toggleFullscreen}
                 aria-label={isFullscreen ? 'ออกจากเต็มจอ' : 'แสดงเต็มจอ'}
                 title={isFullscreen ? 'ออกจากเต็มจอ' : 'แสดงเต็มจอ'}
-                className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+                className="theme-surface flex h-12 w-12 select-none items-center justify-center rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]"
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-5 w-5" strokeWidth={2} />
@@ -616,9 +637,9 @@ export function App() {
               type="button"
               onClick={handleRequestFinish}
               title="ล้างข้อมูลทั้งหมด (จบกะ)"
-              className="inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+              className="theme-surface inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] px-3.5 text-xs font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)] sm:px-4"
             >
-              <LogOut className="h-4 w-4 text-[#B91C1C]" strokeWidth={2} />
+              <LogOut className="h-4 w-4 text-[var(--color-destructive-ink)]" strokeWidth={2} />
               <span className="sm:hidden">ล้างจบกะ</span>
               <span className="hidden sm:inline">ล้างข้อมูลทั้งหมด (จบกะ)</span>
             </button>
@@ -647,14 +668,14 @@ export function App() {
             <div className="grid w-full max-w-full gap-4 lg:grid-cols-12">
               <div className="min-w-0 space-y-3.5 lg:col-span-7">
                 {/* Desktop Segmented Pill Bar (Mobile uses Bottom Floating Pill Bar) */}
-                <div className="hidden grid-cols-2 gap-1 rounded-full bg-white p-1 shadow-xs lg:grid">
+                <div className="theme-surface hidden grid-cols-2 gap-1 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] p-1 shadow-xs lg:grid">
                   <button
                     type="button"
                     onClick={() => setActiveInputTab('camera')}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                       activeInputTab === 'camera'
-                        ? 'bg-[#141416] text-white'
-                        : 'text-[#636366] hover:bg-[#F1F3F6]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'text-[var(--color-ink-secondary)] hover:bg-[var(--color-oneui-surface-alt)]'
                     }`}
                   >
                     <Camera className="h-4 w-4" strokeWidth={2} />
@@ -665,8 +686,8 @@ export function App() {
                     onClick={() => setActiveInputTab('paste')}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                       activeInputTab === 'paste'
-                        ? 'bg-[#141416] text-white'
-                        : 'text-[#636366] hover:bg-[#F1F3F6]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'text-[var(--color-ink-secondary)] hover:bg-[var(--color-oneui-surface-alt)]'
                     }`}
                   >
                     <ClipboardPaste className="h-4 w-4" strokeWidth={2} />
@@ -678,7 +699,7 @@ export function App() {
                   <CameraScanner
                     totalCount={items.length}
                     isTabActive={currentStep === 5 && activeInputTab === 'camera'}
-                    isModalOpen={Boolean(activeEditorId)}
+                    isModalOpen={Boolean(activeEditorId || pendingDeleteId)}
                     isBarcodeOpen={isBarcodeScannerOpen}
                     scanMode={scanMode}
                     autoSeconds={autoSeconds}
@@ -705,7 +726,7 @@ export function App() {
                         setActiveEditorId(id);
                       }}
                       onUpdateItem={handleUpdateItem}
-                      onDeleteItem={handleDeleteItem}
+                      onDeleteItem={handleRequestDeleteItem}
                       onOpenFullList={() => setActiveInputTab('list')}
                     />
                   </div>
@@ -726,7 +747,7 @@ export function App() {
                         setActiveEditorId(id);
                       }}
                       onUpdateItem={handleUpdateItem}
-                      onDeleteItem={handleDeleteItem}
+                      onDeleteItem={handleRequestDeleteItem}
                       onAddBlankItem={handleAddBlankItem}
                     />
                   </div>
@@ -744,24 +765,24 @@ export function App() {
                       setActiveEditorId(id);
                     }}
                     onUpdateItem={handleUpdateItem}
-                    onDeleteItem={handleDeleteItem}
+                    onDeleteItem={handleRequestDeleteItem}
                     onAddBlankItem={handleAddBlankItem}
                   />
                 </div>
               </div>
             </div>
 
-            {/* Mobile (< lg): One UI Floating Pill Bar in Thumb Zone (fits 320px+ cleanly) */}
+            {/* Mobile (< lg): One UI 9 Floating Pill Bar in Thumb Zone (fits 320px+ cleanly) */}
             {!keyboardOpen && (
               <div className="fixed inset-x-0 bottom-0 z-30 px-2.5 pb-safe sm:px-3 lg:hidden">
-                <div className="mx-auto flex max-w-md items-center gap-0.5 rounded-full bg-white p-1.5 shadow-lg ring-1 ring-[#E6E6EA] sm:gap-1">
+                <div className="theme-surface mx-auto flex max-w-md items-center gap-0.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] p-1.5 shadow-lg sm:gap-1">
                   <button
                     type="button"
                     onClick={() => setActiveInputTab('camera')}
                     className={`flex min-h-[48px] min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 py-2 text-[11px] font-bold transition duration-200 active:scale-[0.97] sm:px-2 sm:text-xs ${
                       activeInputTab === 'camera'
-                        ? 'bg-[#141416] text-white'
-                        : 'text-[#636366]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'text-[var(--color-ink-secondary)]'
                     }`}
                   >
                     <Camera className="h-4 w-4 shrink-0" strokeWidth={2} />
@@ -773,8 +794,8 @@ export function App() {
                     onClick={() => setActiveInputTab('paste')}
                     className={`flex min-h-[48px] min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 py-2 text-[11px] font-bold transition duration-200 active:scale-[0.97] sm:px-2 sm:text-xs ${
                       activeInputTab === 'paste'
-                        ? 'bg-[#141416] text-white'
-                        : 'text-[#636366]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'text-[var(--color-ink-secondary)]'
                     }`}
                   >
                     <ClipboardPaste className="h-4 w-4 shrink-0" strokeWidth={2} />
@@ -786,24 +807,24 @@ export function App() {
                     onClick={() => setActiveInputTab('list')}
                     className={`flex min-h-[48px] min-w-0 flex-1 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 py-2 text-[11px] font-bold transition duration-200 active:scale-[0.97] sm:px-2 sm:text-xs ${
                       activeInputTab === 'list'
-                        ? 'bg-[#141416] text-white'
-                        : 'text-[#636366]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'text-[var(--color-ink-secondary)]'
                     }`}
                   >
                     <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={2} />
                     <span className="font-mono tabular-nums">({items.length})</span>
                   </button>
 
-                  <div className="mx-0.5 h-6 w-[1px] shrink-0 bg-[#E6E6EA]" />
+                  <div className="mx-0.5 h-6 w-[1px] shrink-0 bg-[var(--color-divider)]" />
 
                   <button
                     type="button"
                     disabled={items.length === 0}
                     onClick={() => goToStep(6)}
-                    className={`flex min-h-[48px] shrink-0 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[11px] font-bold text-white transition duration-200 active:scale-[0.97] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93] sm:px-3.5 sm:text-xs ${
+                    className={`flex min-h-[48px] shrink-0 select-none items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[11px] font-bold transition duration-200 active:scale-[0.97] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)] sm:px-3.5 sm:text-xs ${
                       activeInputTab === 'camera'
-                        ? 'bg-[#141416]'
-                        : 'bg-[#D31924] active:bg-[#A9121B]'
+                        ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                        : 'bg-[var(--color-brand-red-solid)] text-white active:bg-[var(--color-brand-red-pressed)]'
                     }`}
                   >
                     <span>ส่งออก</span>
@@ -818,7 +839,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => goToStep(4)}
-                className="inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97]"
+                className="theme-surface inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-2.5 text-[15px] font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]"
               >
                 <ArrowLeft className="h-5 w-5" strokeWidth={2} />
                 <span>ย้อนกลับ</span>
@@ -828,10 +849,10 @@ export function App() {
                 type="button"
                 disabled={items.length === 0}
                 onClick={() => goToStep(6)}
-                className={`inline-flex min-h-[50px] select-none items-center gap-2 rounded-full px-6 py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93] ${
+                className={`inline-flex min-h-[50px] select-none items-center gap-2 rounded-full px-6 py-2.5 text-[15px] font-bold transition duration-200 active:scale-[0.97] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)] ${
                   activeInputTab === 'camera'
-                    ? 'bg-[#141416]'
-                    : 'bg-[#D31924] active:bg-[#A9121B]'
+                    ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                    : 'bg-[var(--color-brand-red-solid)] text-white active:bg-[var(--color-brand-red-pressed)]'
                 }`}
               >
                 <span>
@@ -877,13 +898,26 @@ export function App() {
           onUpdate={handleUpdateItem}
           onConfirm={handleConfirmItem}
           onDefer={handleDeferItem}
-          onDelete={handleDeleteItem}
+          onDelete={handleRequestDeleteItem}
           onPauseReview={handlePauseBatchReview}
           onCloseWithoutConfirm={() => {
             setIsBarcodeScannerOpen(false);
             setActiveEditorId(null);
           }}
           onBarcodeModalOpenChange={setIsBarcodeScannerOpen}
+        />
+      )}
+
+      {pendingDeleteTarget && (
+        <DeleteConfirmModal
+          item={pendingDeleteTarget.item}
+          orderNumber={pendingDeleteTarget.orderNumber}
+          onConfirm={() => {
+            const idToDelete = pendingDeleteTarget.item.id;
+            setPendingDeleteId(null);
+            handleDeleteItem(idToDelete);
+          }}
+          onCancel={() => setPendingDeleteId(null)}
         />
       )}
 
@@ -906,9 +940,9 @@ export function App() {
         />
       )}
 
-      {/* One UI Floating Pill Snackbar */}
+      {/* One UI 9 Floating Pill Snackbar */}
       {toast && (
-        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#141416] px-5 py-3 text-xs font-semibold text-white shadow-xl">
+        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-snackbar-bg)] px-5 py-3 text-xs font-semibold text-[var(--color-snackbar-ink)] shadow-xl">
           {toast}
         </div>
       )}

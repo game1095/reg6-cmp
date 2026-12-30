@@ -379,22 +379,24 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const reticleBorder = focusPulse ? 'border-[#F59E0B]' : 'border-white';
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#010101]/55 sm:items-center sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:rounded-[26px]">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl sm:rounded-[26px] sm:border">
         <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+          <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
         </div>
 
         <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
           <div className="flex items-center gap-2">
-            <ScanBarcode className="h-5 w-5 text-[#010101]" strokeWidth={2} />
-            <h3 className="text-[16px] font-bold text-[#010101]">สแกนบาร์โค้ด / QR</h3>
+            <ScanBarcode className="h-5 w-5 text-[var(--color-ink-primary)]" strokeWidth={2} />
+            <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
+              สแกนบาร์โค้ด / QR
+            </h3>
           </div>
           <button
             type="button"
             onClick={handleClose}
             aria-label="ปิด"
-            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -403,7 +405,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         <div className="scroll-touch flex-1 px-4 pb-3">
           <div
             onClick={handleRefocusTap}
-            className="relative aspect-[4/3] max-h-[46dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]"
+            className="relative aspect-[4/3] max-h-[46dvh] w-full overflow-hidden rounded-[22px] border border-[var(--color-oneui-rim)] bg-[#000000]"
           >
             <video
               ref={videoRef}
@@ -414,7 +416,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
             {starting && !displayError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-zinc-300">
-                <Loader2 className="h-6 w-6 animate-spin text-[#D31924]" strokeWidth={2} />
+                <Loader2
+                  className="h-6 w-6 animate-spin text-[var(--color-brand-red)]"
+                  strokeWidth={2}
+                />
                 <span>กำลังเปิดกล้อง...</span>
               </div>
             )}
@@ -437,7 +442,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   <span
                     className={`reticle-corner absolute bottom-0 right-0 h-5 w-5 rounded-br-xl border-b-[3px] border-r-[3px] ${reticleBorder}`}
                   />
-                  <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[#D31924]" />
+                  <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[var(--color-brand-red)]" />
                 </div>
 
                 <button
@@ -477,7 +482,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                     setLocalError('');
                     setRetryCount((c) => c + 1);
                   }}
-                  className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#D31924] px-5 py-2.5 text-xs font-semibold text-white active:scale-[0.97] active:bg-[#A9121B]"
+                  className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-2.5 text-xs font-semibold text-white active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]"
                 >
                   <RefreshCw className="h-4 w-4" strokeWidth={2} />
                   ลองเปิดกล้องอีกครั้ง
@@ -487,10 +492,15 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
             {matchedCode && (
               <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#141416]/50">
-                <div className="animate-check-pop flex flex-col items-center rounded-[26px] bg-white px-6 py-5 text-center shadow-2xl">
-                  <CheckCircle2 className="h-11 w-11 text-[#15803D]" strokeWidth={2} />
-                  <div className="mt-2 text-sm font-bold text-[#010101]">สแกนสำเร็จ</div>
-                  <div className="mt-1 select-text font-mono text-xs font-bold tabular-nums text-[#010101]">
+                <div className="animate-check-pop flex flex-col items-center rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-6 py-5 text-center shadow-2xl">
+                  <CheckCircle2
+                    className="h-11 w-11 text-[var(--color-success-ink)]"
+                    strokeWidth={2}
+                  />
+                  <div className="mt-2 text-sm font-bold text-[var(--color-ink-primary)]">
+                    สแกนสำเร็จ
+                  </div>
+                  <div className="mt-1 select-text font-mono text-xs font-bold tabular-nums text-[var(--color-ink-primary)]">
                     {matchedCode}
                   </div>
                 </div>
@@ -499,12 +509,12 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E6E6EA] bg-white px-5 pt-2.5 pb-safe">
-          <span className="text-xs text-[#8E8E93]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--color-divider)] bg-[var(--color-oneui-surface-elevated)] px-5 pt-2.5 pb-safe">
+          <span className="text-xs text-[var(--color-ink-muted)]">
             {torchHint || 'ส่องบาร์โค้ด/QR ในกรอบ หรือแตะจอเพื่อโฟกัส'}
           </span>
-          <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]">
-            <ImagePlus className="h-4 w-4 text-[#636366]" strokeWidth={2} />
+          <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-1.5 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-xs font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]">
+            <ImagePlus className="h-4 w-4 text-[var(--color-ink-secondary)]" strokeWidth={2} />
             <span>เลือกรูปบาร์โค้ด</span>
             <input
               type="file"

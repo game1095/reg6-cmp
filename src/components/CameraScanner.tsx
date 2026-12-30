@@ -124,7 +124,6 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     cameraError,
     isInsecureContext,
     liveCameraSupported,
-    torchSupported,
     torchOn,
     torchUnavailable,
     toggleTorch,
@@ -671,7 +670,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       }
       case 'reading':
         return {
-          cls: 'bg-[#141416]/90 ring-1 ring-[#D31924] text-white',
+          cls: 'bg-[#141416]/90 ring-1 ring-[var(--color-brand-red)] text-white',
           icon: 'spinner' as const,
           title: 'กำลังอ่านซอง ถือให้นิ่ง...',
           sub: '',
@@ -749,15 +748,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     }
   })();
 
-  const modeSummaryText =
-    scanMode === 'auto'
-      ? `ต่อเนื่อง · อ่านทุก ${formatSec(autoSeconds)} วิ · หน่วงชิ้นละ ${formatSec(autoItemDelay)} วิ`
-      : `กดถ่ายเอง · ${reviewMode === 'each' ? 'แก้ทันที' : 'แก้ไขภายหลัง'}`;
-
   return (
     <div className="w-full max-w-full min-w-0 space-y-3">
       {/* Camera Viewfinder — taller portrait framing preserves sensor resolution for crisp Thai OCR */}
-      <div className="relative w-full max-w-full overflow-hidden rounded-[26px] bg-[#141416]">
+      <div className="relative w-full max-w-full overflow-hidden rounded-[26px] border border-[var(--color-oneui-rim)] bg-[#000000]">
         <div
           onClick={handleRefocusTap}
           className="relative flex h-[clamp(260px,52dvh,480px)] w-full items-center justify-center overflow-hidden lg:h-auto lg:aspect-[16/10] lg:max-h-[440px]"
@@ -784,7 +778,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               </p>
 
               {(cameraError || isInsecureContext) && (
-                <div className="mt-3 flex max-w-xs items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-left text-xs font-medium leading-relaxed text-[#B45309]">
+                <div className="mt-3 flex max-w-xs items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[var(--color-warning-border)] bg-[var(--color-warning-surface)] px-3.5 py-2.5 text-left text-xs font-medium leading-relaxed text-[var(--color-warning-ink)]">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                   <span>
                     {cameraError ||
@@ -825,7 +819,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   style={{ borderColor: reticleStrokeColor }}
                 />
                 {autoRunning && autoStatus === 'reading' && (
-                  <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[#D31924]" />
+                  <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[var(--color-brand-red)]" />
                 )}
               </div>
 
@@ -833,13 +827,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               <div className="absolute left-3 top-3 z-20 flex max-w-[52%] items-center gap-1.5 rounded-full bg-[#141416]/80 px-3 py-1.5 text-xs font-semibold text-white">
                 {isReadingNow ? (
                   <Loader2
-                    className="h-4 w-4 shrink-0 animate-spin text-[#D31924]"
+                    className="h-4 w-4 shrink-0 animate-spin text-[var(--color-brand-red)]"
                     strokeWidth={2}
                   />
                 ) : (
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      autoRunning ? 'bg-[#D31924]' : 'bg-[#22C55E]'
+                      autoRunning ? 'bg-[var(--color-brand-red)]' : 'bg-[#22C55E]'
                     }`}
                   />
                 )}
@@ -950,7 +944,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                             e.stopPropagation();
                             scannerRef.current?.scanNow();
                           }}
-                          className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                          className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-2 text-xs font-bold text-[var(--color-ink-primary)] active:scale-[0.97]"
                         >
                           <ScanText className="h-4 w-4" strokeWidth={2} />
                           <span>
@@ -966,7 +960,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                           frameGateRef.current?.resetScene();
                           scannerRef.current?.addAnyway();
                         }}
-                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-2 text-xs font-bold text-[var(--color-ink-primary)] active:scale-[0.97]"
                       >
                         <Plus className="h-4 w-4" strokeWidth={2} />
                         <span>เพิ่มอีกชิ้น</span>
@@ -979,7 +973,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                           e.stopPropagation();
                           scannerRef.current?.scanNow();
                         }}
-                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-5 py-2 text-xs font-bold text-[var(--color-ink-primary)] active:scale-[0.97]"
                       >
                         <ScanText className="h-4 w-4" strokeWidth={2} />
                         <span>อ่านซองนี้เลย</span>
@@ -994,21 +988,26 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           {/* Processing Overlay */}
           {processingActive && !showCheckmark && (
             <div className="absolute inset-0 z-25 flex items-center justify-center bg-[#141416]/70">
-              <div className="mx-4 flex w-full max-w-[260px] flex-col items-center rounded-[26px] bg-white px-6 py-5 text-center shadow-2xl">
-                <Loader2 className="h-8 w-8 animate-spin text-[#D31924]" strokeWidth={2} />
-                <div className="mt-3 text-[15px] font-bold text-[#010101]">
+              <div className="mx-4 flex w-full max-w-[260px] flex-col items-center rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-6 py-5 text-center shadow-2xl">
+                <Loader2
+                  className="h-8 w-8 animate-spin text-[var(--color-brand-red)]"
+                  strokeWidth={2}
+                />
+                <div className="mt-3 text-[15px] font-bold text-[var(--color-ink-primary)]">
                   กำลังอ่านข้อมูลจากซอง
                 </div>
-                <div className="mt-1 text-xs text-[#636366]">{ocrStatus || 'กรุณารอสักครู่'}</div>
+                <div className="mt-1 text-xs text-[var(--color-ink-secondary)]">
+                  {ocrStatus || 'กรุณารอสักครู่'}
+                </div>
                 {ocrProgress > 0 && (
                   <div className="mt-3 w-full space-y-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]">
                       <div
-                        className="h-full rounded-full bg-[#D31924] transition-all duration-150"
+                        className="h-full rounded-full bg-[var(--color-brand-red)] transition-[width] duration-150"
                         style={{ width: `${ocrProgress}%` }}
                       />
                     </div>
-                    <div className="font-mono text-[11px] font-bold tabular-nums text-[#636366]">
+                    <div className="font-mono text-[11px] font-bold tabular-nums text-[var(--color-ink-secondary)]">
                       {ocrProgress}%
                     </div>
                   </div>
@@ -1020,16 +1019,19 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           {/* Crisp 200ms Checkmark Overlay */}
           {showCheckmark && (
             <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#141416]/45">
-              <div className="animate-check-pop mx-4 flex max-w-[90%] flex-col items-center rounded-[26px] bg-white px-6 py-5 text-center shadow-2xl">
-                <CheckCircle2 className="h-11 w-11 text-[#15803D]" strokeWidth={2} />
-                <div className="mt-2 text-[15px] font-bold text-[#010101]">
+              <div className="animate-check-pop mx-4 flex max-w-[90%] flex-col items-center rounded-[26px] border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] px-6 py-5 text-center shadow-2xl">
+                <CheckCircle2
+                  className="h-11 w-11 text-[var(--color-success-ink)]"
+                  strokeWidth={2}
+                />
+                <div className="mt-2 text-[15px] font-bold text-[var(--color-ink-primary)]">
                   {autoRunning
                     ? `เก็บแล้ว ซองที่ ${autoAddedOrder} เปลี่ยนซองได้เลย`
                     : 'อ่านซองสำเร็จ'}
                 </div>
                 {lastScanned && (
-                  <div className="mt-1 max-w-[240px] space-y-1 text-xs text-[#636366]">
-                    <div className="truncate font-bold text-[#010101]">
+                  <div className="mt-1 max-w-[240px] space-y-1 text-xs text-[var(--color-ink-secondary)]">
+                    <div className="truncate font-bold text-[var(--color-ink-primary)]">
                       {lastScanned.receiver_name || 'ไม่พบชื่อผู้รับ'}
                     </div>
                     <div className="truncate">
@@ -1038,7 +1040,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                         : 'รอเลือกตำบล'}
                     </div>
                     {lastScanned.isCod && (
-                      <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#141416] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white">
+                      <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--color-segment-active-bg)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--color-segment-active-ink)]">
                         <Banknote className="h-3.5 w-3.5" strokeWidth={2} />
                         COD{' '}
                         {lastScanned.cod_amount
@@ -1056,69 +1058,93 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         {ocrProgress > 0 && (
           <div className="h-1 w-full bg-[#27272A]">
             <div
-              className="h-full bg-[#D31924] transition-all duration-150"
+              className="h-full bg-[var(--color-brand-red)] transition-[width] duration-150"
               style={{ width: `${ocrProgress}%` }}
             />
           </div>
         )}
       </div>
 
-      {/* 1-Tap One UI Mode Segmented Pill + Settings Button (Zero extra taps to switch to Auto-Scan!) */}
-      <div className="flex items-center gap-2">
-        <div className="grid flex-1 grid-cols-2 gap-1 rounded-full bg-white p-1 shadow-xs">
-          <button
-            type="button"
-            onClick={() => onScanModeChange('manual')}
-            className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-              scanMode === 'manual' ? 'bg-[#141416] text-white' : 'text-[#636366]'
-            }`}
-          >
-            <Camera className="h-4 w-4 shrink-0" strokeWidth={2} />
-            <span className="truncate">กดถ่ายเอง</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onScanModeChange('auto')}
-            className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-              scanMode === 'auto' ? 'bg-[#141416] text-white' : 'text-[#636366]'
-            }`}
-          >
-            <Layers className="h-4 w-4 shrink-0" strokeWidth={2} />
-            <span className="truncate">สแกนต่อเนื่อง</span>
-          </button>
-        </div>
-
+      {/* 1-Tap One UI 9 Mode Segmented Pill (Full Width — single mode toggle) */}
+      <div className="theme-surface grid grid-cols-2 gap-1 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] p-1 shadow-xs">
         <button
           type="button"
-          onClick={() => setSettingsOpen(true)}
-          aria-label="ตั้งค่าการสแกน"
-          title={modeSummaryText}
-          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+          onClick={() => onScanModeChange('manual')}
+          className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+            scanMode === 'manual'
+              ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+              : 'text-[var(--color-ink-secondary)]'
+          }`}
         >
-          <SlidersHorizontal className="h-5 w-5 text-[#D31924]" strokeWidth={2} />
+          <Camera className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span className="truncate">กดถ่ายเอง</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onScanModeChange('auto')}
+          className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+            scanMode === 'auto'
+              ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+              : 'text-[var(--color-ink-secondary)]'
+          }`}
+        >
+          <Layers className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span className="truncate">สแกนต่อเนื่อง</span>
         </button>
       </div>
 
-      {/* Compact Auto-Scan Timing Summary Pill (1-tap opens settings to tune) */}
-      {scanMode === 'auto' && liveCameraSupported && (
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-left transition duration-200 active:scale-[0.98] active:bg-[#E6E6EA]"
-        >
-          <span className="truncate text-xs font-semibold text-[#636366]">
-            เตรียมตัว <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoStartDelay)}</span> วิ · อ่านทุก{' '}
-            <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoSeconds)}</span> วิ · หน่วงชิ้นละ{' '}
-            <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoItemDelay)}</span> วิ
-          </span>
-          <span className="shrink-0 text-xs font-bold text-[#D31924]">ปรับเวลา</span>
-        </button>
-      )}
+      {/* Single Settings / Timing Summary Pill (One UI 9 Status Pill per design.md Section 7.5) */}
+      <button
+        type="button"
+        onClick={() => setSettingsOpen(true)}
+        className="theme-surface flex min-h-[48px] w-full select-none items-center justify-between gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] py-1.5 pl-3.5 pr-1.5 text-left shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]"
+      >
+        {scanMode === 'auto' && liveCameraSupported ? (
+          <>
+            <span className="truncate text-xs font-medium text-[var(--color-ink-secondary)]">
+              เตรียมตัว{' '}
+              <span className="font-mono font-bold tabular-nums text-[var(--color-ink-primary)]">
+                {formatSec(autoStartDelay)}
+              </span>{' '}
+              วิ · อ่านทุก{' '}
+              <span className="font-mono font-bold tabular-nums text-[var(--color-ink-primary)]">
+                {formatSec(autoSeconds)}
+              </span>{' '}
+              วิ · หน่วงชิ้นละ{' '}
+              <span className="font-mono font-bold tabular-nums text-[var(--color-ink-primary)]">
+                {formatSec(autoItemDelay)}
+              </span>{' '}
+              วิ
+            </span>
+            <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[var(--color-brand-red-tint)] px-3 py-1 text-xs font-bold text-[var(--color-brand-red-on-tint)]">
+              <Clock className="h-4 w-4 text-[var(--color-brand-red)]" strokeWidth={2} />
+              <span>ปรับเวลา</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="truncate text-xs font-medium text-[var(--color-ink-secondary)]">
+              หลังสแกน:{' '}
+              <span className="font-semibold text-[var(--color-ink-primary)]">
+                {reviewMode === 'each' ? 'เปิดแก้ทันที' : 'แก้ไขภายหลัง'}
+              </span>{' '}
+              · เสียง{soundEnabled ? 'เปิด' : 'ปิด'}
+            </span>
+            <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[var(--color-brand-red-tint)] px-3 py-1 text-xs font-bold text-[var(--color-brand-red-on-tint)]">
+              <SlidersHorizontal
+                className="h-4 w-4 text-[var(--color-brand-red)]"
+                strokeWidth={2}
+              />
+              <span>ตั้งค่า</span>
+            </span>
+          </>
+        )}
+      </button>
 
       {/* Primary Pill Action Row (52px Shutter / Auto Pause+Stop / Native Camera Fallback + Photo Upload) */}
       <div className="flex items-stretch gap-2.5">
         {!liveCameraSupported ? (
-          <label className="flex min-h-[52px] flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]">
+          <label className="flex min-h-[52px] flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)]">
             {processingActive ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" strokeWidth={2} />
@@ -1146,8 +1172,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               onClick={handleToggleAutoPause}
               className={`flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full px-4 py-3 text-[15px] font-bold transition duration-200 active:scale-[0.97] ${
                 autoPausedByUser
-                  ? 'bg-[#D31924] text-white active:bg-[#A9121B]'
-                  : 'bg-white text-[#010101] shadow-xs active:bg-[#F1F3F6]'
+                  ? 'bg-[var(--color-brand-red-solid)] text-white active:bg-[var(--color-brand-red-pressed)]'
+                  : 'border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] text-[var(--color-ink-primary)] shadow-xs active:bg-[var(--color-oneui-surface-press)]'
               }`}
             >
               {autoPausedByUser ? (
@@ -1166,7 +1192,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
             <button
               type="button"
               onClick={handleToggleAutoScan}
-              className="flex min-h-[52px] shrink-0 select-none items-center justify-center gap-2 rounded-full bg-[#141416] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#27272A]"
+              className="flex min-h-[52px] shrink-0 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-segment-active-bg)] px-5 py-3 text-[15px] font-bold text-[var(--color-segment-active-ink)] transition duration-200 active:scale-[0.97]"
             >
               <Square className="h-4 w-4 fill-current" strokeWidth={2} />
               <span>หยุด</span>
@@ -1177,7 +1203,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
             type="button"
             disabled={processingActive}
             onClick={handleToggleAutoScan}
-            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
+            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)]"
           >
             {processingActive ? (
               <>
@@ -1196,7 +1222,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
             type="button"
             disabled={processingActive}
             onClick={handleOpenCamera}
-            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
+            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)]"
           >
             {processingActive ? (
               <>
@@ -1215,7 +1241,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
             type="button"
             disabled={processingActive || isModalOpen || isBarcodeOpen}
             onClick={handleCaptureAndRead}
-            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
+            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[var(--color-brand-red-solid)] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[var(--color-brand-red-pressed)] disabled:bg-[var(--color-progress-track)] disabled:text-[var(--color-ink-muted)]"
           >
             {processingActive ? (
               <>
@@ -1231,8 +1257,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           </button>
         )}
 
-        <label className="inline-flex min-h-[52px] shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 rounded-full bg-white px-4 py-3 text-[13px] font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]">
-          <ImagePlus className="h-5 w-5 text-[#636366]" strokeWidth={2} />
+        <label className="theme-surface inline-flex min-h-[52px] shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] px-4 py-3 text-[13px] font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)]">
+          <ImagePlus className="h-5 w-5 text-[var(--color-ink-secondary)]" strokeWidth={2} />
           <span>{uploadingPhotos ? 'กำลังอ่าน' : 'เลือกรูป'}</span>
           <input
             type="file"
@@ -1245,7 +1271,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         </label>
       </div>
 
-      {/* Actionable OCR / Camera Feedback Callout (design.md Section 2.2) */}
+      {/* Actionable OCR / Camera Feedback Callout (design.md Section 2.3) */}
       {(ocrStatus ||
         (scanHint &&
           scanHint !== 'เปิดกล้องหลัง เล็งที่อยู่ในกรอบแล้วกดถ่าย' &&
@@ -1255,8 +1281,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         <div
           className={
             ocrStatus || scanHint.startsWith('อ่านสำเร็จ') || scanHint.startsWith('หยุดสแกน')
-              ? 'px-2 text-xs text-[#636366]'
-              : 'flex items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-xs font-medium text-[#B45309]'
+              ? 'px-2 text-xs text-[var(--color-ink-secondary)]'
+              : 'flex items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[var(--color-warning-border)] bg-[var(--color-warning-surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-warning-ink)]'
           }
         >
           {!(
@@ -1268,76 +1294,51 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         </div>
       )}
 
-      {/* One UI Camera Settings Bottom Sheet */}
+      {/* One UI 9 Camera Settings Bottom Sheet */}
       {settingsOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/45 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--color-scrim)] sm:items-center sm:p-4"
             onClick={() => setSettingsOpen(false)}
           >
             <div
-              className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[26px] bg-white shadow-2xl sm:rounded-[26px]"
+              className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface-elevated)] shadow-2xl sm:rounded-[26px] sm:border"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex shrink-0 justify-center pt-3 pb-1 sm:hidden">
-                <div className="h-1 w-10 rounded-full bg-[#D1D1D6]" />
+                <div className="h-1 w-10 rounded-full bg-[var(--color-oneui-handle)]" />
               </div>
 
               <div className="flex shrink-0 items-center justify-between px-5 py-2.5">
-                <h3 className="text-[16px] font-bold text-[#010101]">ตั้งค่าการสแกน</h3>
+                <h3 className="text-[16px] font-bold text-[var(--color-ink-primary)]">
+                  ตั้งค่าการสแกน
+                </h3>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface-alt)] text-[var(--color-ink-secondary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>
               </div>
 
               <div className="scroll-touch flex-1 space-y-4 px-5 pt-1 pb-safe">
-                {/* วิธีสแกน */}
-                <div className="space-y-1.5">
-                  <div className="text-[13px] font-medium text-[#636366]">วิธีสแกน</div>
-                  <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
-                    <button
-                      type="button"
-                      onClick={() => onScanModeChange('manual')}
-                      className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                        scanMode === 'manual' ? 'bg-[#141416] text-white' : 'text-[#636366]'
-                      }`}
-                    >
-                      <Camera className="h-4 w-4" strokeWidth={2} />
-                      <span>กดถ่ายเอง</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onScanModeChange('auto')}
-                      className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                        scanMode === 'auto' ? 'bg-[#141416] text-white' : 'text-[#636366]'
-                      }`}
-                    >
-                      <Layers className="h-4 w-4" strokeWidth={2} />
-                      <span>สแกนต่อเนื่อง</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* ปรับเวลาเตรียมตัว + รอบการอ่านต่อเนื่อง & เวลาหน่วงหลังเก็บแต่ละชิ้น (Samsung One UI Tactile Controls per design.md) */}
+                {/* ปรับเวลาเตรียมตัว + รอบการอ่านต่อเนื่อง & เวลาหน่วงหลังเก็บแต่ละชิ้น (Samsung One UI 9 Tactile Controls per design.md) */}
                 {scanMode === 'auto' && (
                   <div className="space-y-3">
                     {/* 0. เวลาเตรียมตัวก่อนเริ่ม */}
-                    <div className="space-y-2 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                    <div className="space-y-2 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <div className="text-[13px] font-bold text-[#010101]">
+                          <div className="text-[13px] font-bold text-[var(--color-ink-primary)]">
                             เวลาเตรียมตัวก่อนเริ่ม
                           </div>
-                          <div className="text-[11px] text-[#636366]">
+                          <div className="text-[11px] text-[var(--color-ink-secondary)]">
                             นับถอยหลังหลังกดเริ่มสแกนต่อเนื่องก่อนอ่านซองแรก
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                        <span className="shrink-0 rounded-full bg-[var(--color-brand-red-tint)] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[var(--color-brand-red-on-tint)]">
                           {autoStartDelay === 0 ? 'เริ่มทันที' : `${formatSec(autoStartDelay)} วิ`}
                         </span>
                       </div>
@@ -1351,8 +1352,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                               onClick={() => setAutoStartDelay(sec)}
                               className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
                                 active
-                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                                  : 'bg-white text-[#636366]'
+                                  ? 'bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]'
+                                  : 'bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)]'
                               }`}
                             >
                               {sec === 0 ? '0 วิ' : `${sec} วิ`}
@@ -1363,17 +1364,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                     </div>
 
                     {/* 1. รอบการอ่านต่อเนื่อง */}
-                    <div className="space-y-2.5 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                    <div className="space-y-2.5 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <div className="text-[13px] font-bold text-[#010101]">
+                          <div className="text-[13px] font-bold text-[var(--color-ink-primary)]">
                             รอบการอ่านต่อเนื่อง
                           </div>
-                          <div className="text-[11px] text-[#636366]">
+                          <div className="text-[11px] text-[var(--color-ink-secondary)]">
                             ความถี่ในการอ่านแต่ละรอบขณะรอซองใหม่
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                        <span className="shrink-0 rounded-full bg-[var(--color-brand-red-tint)] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[var(--color-brand-red-on-tint)]">
                           {formatSec(autoSeconds)} วิ
                         </span>
                       </div>
@@ -1386,15 +1387,15 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                             onAutoSecondsChange(clampHalfSec(autoSeconds - 0.5, 0.5, 10))
                           }
                           aria-label="ลดรอบการอ่านต่อเนื่อง"
-                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] disabled:opacity-40"
                         >
                           <Minus className="h-5 w-5" strokeWidth={2} />
                         </button>
 
                         <div className="relative flex h-12 flex-1 items-center">
-                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]">
                             <div
-                              className="h-full rounded-full bg-[#D31924]"
+                              className="h-full rounded-full bg-[var(--color-brand-red)]"
                               style={{ width: `${((autoSeconds - 0.5) / 9.5) * 100}%` }}
                             />
                           </div>
@@ -1422,7 +1423,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                             onAutoSecondsChange(clampHalfSec(autoSeconds + 0.5, 0.5, 10))
                           }
                           aria-label="เพิ่มรอบการอ่านต่อเนื่อง"
-                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] disabled:opacity-40"
                         >
                           <Plus className="h-5 w-5" strokeWidth={2} />
                         </button>
@@ -1438,8 +1439,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                               onClick={() => onAutoSecondsChange(sec)}
                               className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
                                 active
-                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                                  : 'bg-white text-[#636366]'
+                                  ? 'bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]'
+                                  : 'bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)]'
                               }`}
                             >
                               {formatSec(sec)} วิ
@@ -1450,17 +1451,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                     </div>
 
                     {/* 2. เวลาหน่วงหลังเก็บแต่ละชิ้น */}
-                    <div className="space-y-2.5 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                    <div className="space-y-2.5 rounded-[20px] bg-[var(--color-oneui-surface-alt)] p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <div className="text-[13px] font-bold text-[#010101]">
+                          <div className="text-[13px] font-bold text-[var(--color-ink-primary)]">
                             เวลาหน่วงแต่ละชิ้น
                           </div>
-                          <div className="text-[11px] text-[#636366]">
+                          <div className="text-[11px] text-[var(--color-ink-secondary)]">
                             พักเปลี่ยนซองหลังเก็บสำเร็จก่อนเริ่มอ่านชิ้นถัดไป
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                        <span className="shrink-0 rounded-full bg-[var(--color-brand-red-tint)] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[var(--color-brand-red-on-tint)]">
                           {autoItemDelay === 0 ? 'ไม่หน่วง' : `${formatSec(autoItemDelay)} วิ`}
                         </span>
                       </div>
@@ -1473,15 +1474,15 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                             onAutoItemDelayChange(clampHalfSec(autoItemDelay - 0.5, 0, 10))
                           }
                           aria-label="ลดเวลาหน่วงแต่ละชิ้น"
-                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] disabled:opacity-40"
                         >
                           <Minus className="h-5 w-5" strokeWidth={2} />
                         </button>
 
                         <div className="relative flex h-12 flex-1 items-center">
-                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-progress-track)]">
                             <div
-                              className="h-full rounded-full bg-[#D31924]"
+                              className="h-full rounded-full bg-[var(--color-brand-red)]"
                               style={{ width: `${(autoItemDelay / 10) * 100}%` }}
                             />
                           </div>
@@ -1509,7 +1510,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                             onAutoItemDelayChange(clampHalfSec(autoItemDelay + 0.5, 0, 10))
                           }
                           aria-label="เพิ่มเวลาหน่วงแต่ละชิ้น"
-                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[var(--color-oneui-surface)] text-[var(--color-ink-primary)] transition duration-200 active:scale-[0.95] disabled:opacity-40"
                         >
                           <Plus className="h-5 w-5" strokeWidth={2} />
                         </button>
@@ -1525,8 +1526,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                               onClick={() => onAutoItemDelayChange(sec)}
                               className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
                                 active
-                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                                  : 'bg-white text-[#636366]'
+                                  ? 'bg-[var(--color-brand-red-tint)] text-[var(--color-brand-red-on-tint)] ring-[1.5px] ring-[var(--color-brand-red)]'
+                                  : 'bg-[var(--color-oneui-surface)] text-[var(--color-ink-secondary)]'
                               }`}
                             >
                               {sec === 0 ? '0 วิ' : `${formatSec(sec)} วิ`}
@@ -1540,13 +1541,17 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
                 {/* การตรวจข้อมูล */}
                 <div className="space-y-1.5">
-                  <div className="text-[13px] font-medium text-[#636366]">หลังสแกนซอง</div>
-                  <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+                  <div className="text-[13px] font-medium text-[var(--color-ink-secondary)]">
+                    หลังสแกนซอง
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--color-oneui-surface-alt)] p-1">
                     <button
                       type="button"
                       onClick={() => onReviewModeChange('batch')}
                       className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                        reviewMode === 'batch' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                        reviewMode === 'batch'
+                          ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                          : 'text-[var(--color-ink-secondary)]'
                       }`}
                     >
                       แก้ไขภายหลัง
@@ -1555,7 +1560,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                       type="button"
                       onClick={() => onReviewModeChange('each')}
                       className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
-                        reviewMode === 'each' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                        reviewMode === 'each'
+                          ? 'bg-[var(--color-segment-active-bg)] text-[var(--color-segment-active-ink)]'
+                          : 'text-[var(--color-ink-secondary)]'
                       }`}
                     >
                       เปิดแก้ทันที
@@ -1563,74 +1570,43 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   </div>
                 </div>
 
-                {/* Utility Row */}
-                {cameraActive && (
-                  <button
-                    type="button"
-                    onClick={handleToggleFlash}
-                    className={`flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition duration-200 active:scale-[0.97] ${
-                      torchOn
-                        ? 'bg-[#FEF3C7] text-[#B45309] ring-[1.5px] ring-[#F59E0B]'
-                        : 'bg-[#F1F3F6] text-[#010101]'
-                    }`}
-                  >
-                    {torchOn ? (
-                      <>
-                        <Flashlight className="h-5 w-5 text-[#B45309]" strokeWidth={2} />
-                        <span>แฟลช / ไฟฉาย: เปิดอยู่</span>
-                      </>
-                    ) : (
-                      <>
-                        <FlashlightOff
-                          className={`h-5 w-5 ${torchSupported ? 'text-[#636366]' : 'text-[#8E8E93]'}`}
-                          strokeWidth={2}
-                        />
-                        <span>
-                          {torchUnavailable ? 'แฟลช: อุปกรณ์ไม่รองรับ' : 'แฟลช / ไฟฉาย: ปิด'}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                )}
-
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                {/* Utility Row (flash is already on viewfinder HUD; X closes sheet) */}
+                <div className={`grid gap-2.5 pt-1 ${cameraActive ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <button
                     type="button"
                     onClick={() => setSoundEnabled((v) => !v)}
-                    className="flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-[13px] font-semibold text-[#010101] active:scale-[0.97]"
+                    className="flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-[13px] font-semibold text-[var(--color-ink-primary)] active:scale-[0.97] active:bg-[var(--color-oneui-press)]"
                   >
                     {soundEnabled ? (
                       <>
-                        <Volume2 className="h-5 w-5 text-[#010101]" strokeWidth={2} />
+                        <Volume2
+                          className="h-5 w-5 text-[var(--color-ink-primary)]"
+                          strokeWidth={2}
+                        />
                         <span>เสียง: เปิด</span>
                       </>
                     ) : (
                       <>
-                        <VolumeX className="h-5 w-5 text-[#8E8E93]" strokeWidth={2} />
+                        <VolumeX
+                          className="h-5 w-5 text-[var(--color-ink-muted)]"
+                          strokeWidth={2}
+                        />
                         <span>เสียง: ปิด</span>
                       </>
                     )}
                   </button>
 
-                  {cameraActive ? (
+                  {cameraActive && (
                     <button
                       type="button"
                       onClick={() => {
                         handleStopCamera();
                         setSettingsOpen(false);
                       }}
-                      className="flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-[13px] font-semibold text-[#B91C1C] active:scale-[0.97]"
+                      className="flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full bg-[var(--color-oneui-surface-alt)] px-4 py-2 text-[13px] font-semibold text-[var(--color-destructive-ink)] active:scale-[0.97] active:bg-[var(--color-error-bg)]"
                     >
                       <CameraOff className="h-5 w-5" strokeWidth={2} />
                       <span>ปิดกล้อง</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(false)}
-                      className="min-h-[48px] select-none rounded-full bg-[#D31924] px-4 py-2 text-[14px] font-bold text-white active:scale-[0.97] active:bg-[#A9121B]"
-                    >
-                      เสร็จสิ้น
                     </button>
                   )}
                 </div>

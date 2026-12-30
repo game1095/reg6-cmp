@@ -24,16 +24,18 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="theme-color" content="#F6F6F8" />
+    <meta name="color-scheme" content="light dark" />
+    <script src="/theme-init.js"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CMP Scanner" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>CMP Smart Scanner — ผู้ช่วยเตรียมไฟล์จ่าหน้าไปรษณีย์ไทย</title>
   </head>
-  <body class="bg-[#F6F6F8] text-[#010101] antialiased selection:bg-[#FDECEE]">
+  <body class="bg-[var(--color-oneui-canvas)] text-[var(--color-ink-primary)] antialiased selection:bg-[var(--color-brand-red-tint)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
