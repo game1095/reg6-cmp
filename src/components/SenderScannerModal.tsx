@@ -40,8 +40,8 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
     videoRef,
     cameraActive,
     cameraError,
-    torchSupported,
     torchOn,
+    torchUnavailable,
     toggleTorch,
     startCamera,
     stopCamera,
@@ -225,24 +225,28 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
                   />
                 </div>
 
-                {torchSupported && (
-                  <button
-                    type="button"
-                    onClick={toggleTorch}
-                    aria-label={torchOn ? 'ปิดไฟฉาย' : 'เปิดไฟฉาย'}
-                    className={`absolute right-3 top-3 z-20 flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
-                      torchOn
-                        ? 'bg-[#F59E0B] text-[#010101]'
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await toggleTorch();
+                    if (!res.ok && res.reason) setStatusText(res.reason);
+                  }}
+                  aria-label={torchOn ? 'ปิดแฟลช' : 'เปิดแฟลช'}
+                  aria-pressed={torchOn}
+                  className={`absolute right-3 top-3 z-20 flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
+                    torchOn
+                      ? 'bg-[#F59E0B] text-[#010101]'
+                      : torchUnavailable
+                        ? 'bg-[#141416]/60 text-[#8E8E93]'
                         : 'bg-[#141416]/80 text-white'
-                    }`}
-                  >
-                    {torchOn ? (
-                      <Flashlight className="h-6 w-6" strokeWidth={2} />
-                    ) : (
-                      <FlashlightOff className="h-6 w-6" strokeWidth={2} />
-                    )}
-                  </button>
-                )}
+                  }`}
+                >
+                  {torchOn ? (
+                    <Flashlight className="h-6 w-6" strokeWidth={2} />
+                  ) : (
+                    <FlashlightOff className="h-6 w-6" strokeWidth={2} />
+                  )}
+                </button>
               </>
             )}
 

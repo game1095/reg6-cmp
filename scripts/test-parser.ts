@@ -264,15 +264,17 @@ function assert(cond: boolean, label: string, detail?: unknown) {
       sharpGray[y * w + x] = (x + y) % 2 === 0 ? 220 : 30;
     }
   }
-  const glareGray = new Uint8Array(w * h).fill(252);
+  const whitePaperGray = new Uint8Array(w * h).fill(248);
+  const glareGray = new Uint8Array(w * h).fill(254);
 
   const mFlat = computeGrayMetrics(flatGray, w, h);
   const mSharp = computeGrayMetrics(sharpGray, w, h);
+  const mWhitePaper = computeGrayMetrics(whitePaperGray, w, h);
   const mGlare = computeGrayMetrics(glareGray, w, h);
 
   assert(
-    mSharp.sharpness > 5000 && mFlat.sharpness === 0 && mGlare.glareRatio === 1,
-    `Frame Quality Metrics: sharp=${mSharp.sharpness.toFixed(0)}, blur=${mFlat.sharpness}, glare=${mGlare.glareRatio}`,
+    mSharp.sharpness > 5000 && mFlat.sharpness === 0 && mWhitePaper.glareRatio === 0 && mGlare.glareRatio === 1,
+    `Frame Quality Metrics: sharp=${mSharp.sharpness.toFixed(0)}, blur=${mFlat.sharpness}, whitePaperGlare=${mWhitePaper.glareRatio}, clippedGlare=${mGlare.glareRatio}`,
   );
   assert(
     computeMad(flatGray, flatGray) === 0 && computeMad(flatGray, glareGray) > 100,

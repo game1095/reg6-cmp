@@ -79,8 +79,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const detectedRef = useRef(false);
 
   const [cameraReady, setCameraReady] = useState(false);
-  const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [torchUnavailable, setTorchUnavailable] = useState(false);
+  const [torchHint, setTorchHint] = useState('');
   const [starting, setStarting] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [matchedCode, setMatchedCode] = useState('');
@@ -95,7 +96,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       videoRef.current.srcObject = null;
     }
     setTorchOn(false);
-    setTorchSupported(false);
+    setTorchUnavailable(false);
+    setTorchHint('');
     setCameraReady(false);
   }, []);
 
@@ -116,9 +118,19 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         advanced: [{ torch: next } as MediaTrackConstraintSet],
       });
       setTorchOn(next);
+      setTorchUnavailable(false);
+      setTorchHint('');
     } catch {
-      setTorchSupported(false);
-      setTorchOn(false);
+      try {
+        await track.applyConstraints({ torch: next } as MediaTrackConstraints);
+        setTorchOn(next);
+        setTorchUnavailable(false);
+        setTorchHint('');
+      } catch {
+        setTorchOn(false);
+        setTorchUnavailable(true);
+        setTorchHint('อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับแฟลชจากเว็บ');
+      }
     }
   }, [torchOn]);
 
@@ -171,15 +183,6 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         }
 
         streamRef.current = stream;
-        const track = stream.getVideoTracks()[0];
-        if (track && typeof track.getCapabilities === 'function') {
-          try {
-            const caps = track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean };
-            setTorchSupported(Boolean(caps.torch));
-          } catch {
-            setTorchSupported(false);
-          }
-        }
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -387,24 +390,25 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[#D31924]" />
                 </div>
 
-                {torchSupported && (
-                  <button
-                    type="button"
-                    onClick={toggleTorch}
-                    aria-label={torchOn ? 'ปิดไฟฉาย' : 'เปิดไฟฉาย'}
-                    className={`absolute right-3 top-3 z-20 flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
-                      torchOn
-                        ? 'bg-[#F59E0B] text-[#010101]'
+                <button
+                  type="button"
+                  onClick={toggleTorch}
+                  aria-label={torchOn ? 'ปิดแฟลช' : 'เปิดแฟลช'}
+                  aria-pressed={torchOn}
+                  className={`absolute right-3 top-3 z-20 flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
+                    torchOn
+                      ? 'bg-[#F59E0B] text-[#010101]'
+                      : torchUnavailable
+                        ? 'bg-[#141416]/60 text-[#8E8E93]'
                         : 'bg-[#141416]/80 text-white'
-                    }`}
-                  >
-                    {torchOn ? (
-                      <Flashlight className="h-6 w-6" strokeWidth={2} />
-                    ) : (
-                      <FlashlightOff className="h-6 w-6" strokeWidth={2} />
-                    )}
-                  </button>
-                )}
+                  }`}
+                >
+                  {torchOn ? (
+                    <Flashlight className="h-6 w-6" strokeWidth={2} />
+                  ) : (
+                    <FlashlightOff className="h-6 w-6" strokeWidth={2} />
+                  )}
+                </button>
               </>
             )}
 
@@ -437,7 +441,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E6E6EA] bg-white px-5 pt-2.5 pb-safe">
-          <span className="text-xs text-[#8E8E93]">ส่องไปที่บาร์โค้ดหรือ QR บนซอง</span>
+          <span className="text-xs text-[#8E8E93]">
+            {torchHint || 'ส่องไปที่บาร์โค้ดหรือ QR บนซอง'}
+          </span>
           <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]">
             <ImagePlus className="h-4 w-4 text-[#636366]" strokeWidth={2} />
             <span>เลือกรูปบาร์โค้ด</span>

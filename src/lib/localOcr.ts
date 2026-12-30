@@ -91,7 +91,7 @@ function loadScript(): Promise<Engine> {
     if (w.LabelOcr) return ok(w.LabelOcr);
     const s = document.createElement('script');
     s.charset = 'utf-8';
-    s.src = `${import.meta.env.BASE_URL}ocr/label-ocr.js`;
+    s.src = `${import.meta.env.BASE_URL}ocr/label-ocr.js?v=2`;
     s.onload = () => (w.LabelOcr ? ok(w.LabelOcr) : no(new Error('โหลดตัวอ่าน OCR ไม่สำเร็จ')));
     s.onerror = () => {
       s.remove();

@@ -689,7 +689,7 @@ self.Layout = (() => {
 
 self.LabelOcr = (() => {
   const base = new URL('.', document.currentScript?.src || location.href).href;
-  const MODEL_CACHE_NAME = 'cmp-ocr-models-v1';
+  const MODEL_CACHE_NAME = 'cmp-ocr-models-v2';
   const MODEL_ALLOWLIST = ['label-ocr.js', 'ocr-engine.js', 'ocr-det.js', 'ocr-rec.js'];
 
   let worker, starting, seq = 0, chain = Promise.resolve();
@@ -700,6 +700,12 @@ self.LabelOcr = (() => {
   async function warmAllowlistModelCache() {
     if (typeof caches === 'undefined') return;
     try {
+      const names = await caches.keys();
+      for (const name of names) {
+        if (name.startsWith('cmp-ocr-models-') && name !== MODEL_CACHE_NAME) {
+          await caches.delete(name);
+        }
+      }
       const allowUrls = new Set(MODEL_ALLOWLIST.map(f => new URL(f, base).href));
       const cache = await caches.open(MODEL_CACHE_NAME);
       const existing = await cache.keys();
@@ -753,25 +759,17 @@ self.LabelOcr = (() => {
           const wasmBytes = un(f.wasm);
           const detBytes = un(f.det);
           const recBytes = un(f.rec);
-          const isolated = Boolean(self.crossOriginIsolated);
-          const desiredThreads = isolated
-            ? Math.min(4, Math.max(2, (self.navigator?.hardwareConcurrency || 2) - 1))
-            : 1;
+          // Inline Blob Worker with embedded wasmBinary cannot spawn Emscripten pthread sub-workers
+          // safely under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`), so keep single-thread WASM + SIMD.
           ort.env.wasm.simd = true;
-          ort.env.wasm.numThreads = desiredThreads;
+          ort.env.wasm.numThreads = 1;
           ort.env.wasm.wasmBinary = wasmBytes.buffer;
           ort.env.logLevel = 'error';
-          try {
-            await core.init({ detModel: detBytes, recModel: recBytes, dict: f.dict }, ort);
-          } catch {
-            // Safe fallback to single-thread WASM if threaded sub-worker is restricted by browser/CSP
-            ort.env.wasm.numThreads = 1;
-            await core.init({ detModel: detBytes, recModel: recBytes, dict: f.dict }, ort);
-          }
+          await core.init({ detModel: detBytes, recModel: recBytes, dict: f.dict }, ort);
           // Zero-fill temporary base64 decode buffers after session creation
           detBytes.fill(0);
           recBytes.fill(0);
-          out = { threads: ort.env.wasm.numThreads, isolated };
+          out = { threads: 1, isolated: Boolean(self.crossOriginIsolated) };
         } else if (m.clear) {
           core.clear();
           out = true;
@@ -818,7 +816,6 @@ self.LabelOcr = (() => {
         `\nconst OcrCore=${ocrCore};\n(${boot})();})().catch(e=>setTimeout(()=>{throw e}));`;
       const blobUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
       worker = new Worker(blobUrl);
-      URL.revokeObjectURL(blobUrl);
       worker.onmessage = ({ data }) => {
         const w = wait.get(data.id);
         wait.delete(data.id);
@@ -833,7 +830,11 @@ self.LabelOcr = (() => {
         };
       });
       const { ort: _, ...m } = f;
-      await Promise.race([call({ init: m }), died]);
+      try {
+        await Promise.race([call({ init: m }), died]);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
       self.OCR_FILES = null;
       // Warm strict allowlist model cache in background (never blocks first scan)
       void warmAllowlistModelCache();

@@ -109,6 +109,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     liveCameraSupported,
     torchSupported,
     torchOn,
+    torchUnavailable,
     toggleTorch,
     zoomSupported,
     zoomLevel,
@@ -365,6 +366,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       setOcrProgress(0);
     }
   }, [cameraActive, ocrReady, startCamera]);
+
+  const handleToggleFlash = useCallback(async () => {
+    const res = await toggleTorch();
+    if (!res.ok && res.reason) {
+      setScanHint(res.reason);
+    }
+  }, [toggleTorch]);
 
   const handleOpenCamera = useCallback(async () => {
     const ok = await ensureCameraAndOcr();
@@ -694,24 +702,33 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   </button>
                 )}
 
-                {torchSupported && (
-                  <button
-                    type="button"
-                    onClick={toggleTorch}
-                    aria-label={torchOn ? 'ปิดไฟฉาย' : 'เปิดไฟฉาย'}
-                    className={`flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
-                      torchOn
-                        ? 'bg-[#F59E0B] text-[#010101]'
+                {/* One UI 48x48px Circular Flash/Torch Button (design.md Section 3 & 7.5) */}
+                <button
+                  type="button"
+                  onClick={handleToggleFlash}
+                  aria-label={torchOn ? 'ปิดแฟลช' : 'เปิดแฟลช'}
+                  aria-pressed={torchOn}
+                  title={
+                    torchUnavailable
+                      ? 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับแฟลชจากเว็บ'
+                      : torchOn
+                        ? 'ปิดแฟลช'
+                        : 'เปิดแฟลช'
+                  }
+                  className={`flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
+                    torchOn
+                      ? 'bg-[#F59E0B] text-[#010101]'
+                      : torchUnavailable
+                        ? 'bg-[#141416]/60 text-[#8E8E93]'
                         : 'bg-[#141416]/80 text-white'
-                    }`}
-                  >
-                    {torchOn ? (
-                      <Flashlight className="h-6 w-6" strokeWidth={2} />
-                    ) : (
-                      <FlashlightOff className="h-6 w-6" strokeWidth={2} />
-                    )}
-                  </button>
-                )}
+                  }`}
+                >
+                  {torchOn ? (
+                    <Flashlight className="h-6 w-6" strokeWidth={2} />
+                  ) : (
+                    <FlashlightOff className="h-6 w-6" strokeWidth={2} />
+                  )}
+                </button>
 
                 <div className="flex h-10 items-center rounded-full bg-[#141416]/80 px-3.5 font-mono text-xs font-bold tabular-nums text-white">
                   {totalCount} ชิ้น
@@ -1087,7 +1104,36 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                 </div>
 
                 {/* Utility Row */}
-                <div className="grid grid-cols-2 gap-2.5 pt-2">
+                {cameraActive && (
+                  <button
+                    type="button"
+                    onClick={handleToggleFlash}
+                    className={`flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition duration-200 active:scale-[0.97] ${
+                      torchOn
+                        ? 'bg-[#FEF3C7] text-[#B45309] ring-[1.5px] ring-[#F59E0B]'
+                        : 'bg-[#F1F3F6] text-[#010101]'
+                    }`}
+                  >
+                    {torchOn ? (
+                      <>
+                        <Flashlight className="h-5 w-5 text-[#B45309]" strokeWidth={2} />
+                        <span>แฟลช / ไฟฉาย: เปิดอยู่</span>
+                      </>
+                    ) : (
+                      <>
+                        <FlashlightOff
+                          className={`h-5 w-5 ${torchSupported ? 'text-[#636366]' : 'text-[#8E8E93]'}`}
+                          strokeWidth={2}
+                        />
+                        <span>
+                          {torchUnavailable ? 'แฟลช: อุปกรณ์ไม่รองรับ' : 'แฟลช / ไฟฉาย: ปิด'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setSoundEnabled((v) => !v)}

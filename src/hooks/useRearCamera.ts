@@ -30,6 +30,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
   const [cameraError, setCameraError] = useState('');
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [torchUnavailable, setTorchUnavailable] = useState(false);
   const [zoomSupported, setZoomSupported] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const zoomRangeRef = useRef<{ min: number; max: number }>({ min: 1, max: 1 });
@@ -51,6 +52,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     }
     setTorchOn(false);
     setTorchSupported(false);
+    setTorchUnavailable(false);
     setZoomSupported(false);
     setZoomLevel(1);
     setCameraActive(false);
@@ -58,18 +60,37 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     void clearOcrMemory();
   }, []);
 
-  const toggleTorch = useCallback(async () => {
+  const toggleTorch = useCallback(async (): Promise<{ ok: boolean; reason?: string }> => {
     const track = streamRef.current?.getVideoTracks()[0];
-    if (!track) return;
+    if (!track) {
+      return { ok: false, reason: 'กรุณาเปิดกล้องก่อนเปิดแฟลช' };
+    }
     const next = !torchOn;
     try {
       await track.applyConstraints({
         advanced: [{ torch: next } as MediaTrackConstraintSet],
       });
       setTorchOn(next);
+      setTorchSupported(true);
+      setTorchUnavailable(false);
+      return { ok: true };
     } catch {
-      setTorchSupported(false);
-      setTorchOn(false);
+      // Fallback for Chromium/WebView builds accepting top-level torch constraint
+      try {
+        await track.applyConstraints({ torch: next } as MediaTrackConstraints);
+        setTorchOn(next);
+        setTorchSupported(true);
+        setTorchUnavailable(false);
+        return { ok: true };
+      } catch {
+        setTorchSupported(false);
+        setTorchOn(false);
+        setTorchUnavailable(true);
+        return {
+          ok: false,
+          reason: 'อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับการเปิดแฟลชจากเว็บ (รองรับบน Android Chrome ผ่าน HTTPS)',
+        };
+      }
     }
   }, [torchOn]);
 
@@ -153,39 +174,6 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     }
 
     streamRef.current = stream;
-    const videoTrack = stream.getVideoTracks()[0];
-    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-      try {
-        const caps = videoTrack.getCapabilities() as ExtendedMediaTrackCapabilities;
-        setTorchSupported(Boolean(caps.torch));
-
-        const advanced: Record<string, unknown> = {};
-        if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-          advanced.focusMode = 'continuous';
-        }
-        if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
-          advanced.exposureMode = 'continuous';
-        }
-        if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number' && caps.zoom.max >= 1.25) {
-          zoomRangeRef.current = { min: caps.zoom.min, max: caps.zoom.max };
-          setZoomSupported(true);
-          setZoomLevel(1);
-        } else {
-          setZoomSupported(false);
-          setZoomLevel(1);
-        }
-
-        if (Object.keys(advanced).length > 0) {
-          await videoTrack
-            .applyConstraints({ advanced: [advanced as MediaTrackConstraintSet] })
-            .catch(() => {});
-        }
-      } catch {
-        setTorchSupported(false);
-        setZoomSupported(false);
-      }
-    }
-
     if (videoRef.current) {
       videoRef.current.srcObject = stream;
       try {
@@ -195,6 +183,50 @@ export function useRearCamera(options?: UseRearCameraOptions) {
       }
     }
     setCameraActive(true);
+
+    const videoTrack = stream.getVideoTracks()[0];
+    const inspectCapabilities = () => {
+      if (!videoTrack || typeof videoTrack.getCapabilities !== 'function') return;
+      try {
+        const caps = videoTrack.getCapabilities() as ExtendedMediaTrackCapabilities;
+        if (caps.torch) {
+          setTorchSupported(true);
+          setTorchUnavailable(false);
+        }
+
+        const advanced: Record<string, unknown> = {};
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+          advanced.focusMode = 'continuous';
+        }
+        if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+          advanced.exposureMode = 'continuous';
+        }
+        if (
+          caps.zoom &&
+          typeof caps.zoom.min === 'number' &&
+          typeof caps.zoom.max === 'number' &&
+          caps.zoom.max >= 1.25
+        ) {
+          zoomRangeRef.current = { min: caps.zoom.min, max: caps.zoom.max };
+          setZoomSupported(true);
+          setZoomLevel(1);
+        }
+
+        if (Object.keys(advanced).length > 0) {
+          void videoTrack
+            .applyConstraints({ advanced: [advanced as MediaTrackConstraintSet] })
+            .catch(() => {});
+        }
+      } catch {
+        // ignore unsupported capability inspection
+      }
+    };
+
+    inspectCapabilities();
+    // Re-check capabilities shortly after first frame (some Android devices populate `torch` lazily)
+    window.setTimeout(() => {
+      if (streamRef.current === stream) inspectCapabilities();
+    }, 350);
     return true;
   }, [stopCamera]);
 
@@ -222,6 +254,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     liveCameraSupported,
     torchSupported,
     torchOn,
+    torchUnavailable,
     toggleTorch,
     zoomSupported,
     zoomLevel,

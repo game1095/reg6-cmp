@@ -28,13 +28,13 @@ export interface FrameGateResult {
 }
 
 export interface FrameGateOptions {
-  /** Minimum Laplacian variance to accept a frame (default 48) */
+  /** Minimum Laplacian variance to accept a frame (default 25) */
   blurThreshold?: number;
-  /** Maximum consecutive-frame MAD to consider hand steady (default 15) */
+  /** Maximum consecutive-frame MAD to consider hand steady (default 18) */
   moveThreshold?: number;
   /** Minimum MAD vs last accepted envelope to treat as a new envelope (default 8.5) */
   sameSceneThreshold?: number;
-  /** Maximum fraction of blown-out pixels (Y > 245) before flagging glare (default 0.22) */
+  /** Maximum fraction of clipped specular-white pixels (Y >= 253) before flagging glare (default 0.45) */
   glareThreshold?: number;
   /** Thumbnail dimensions in pixels (default 160x120) */
   thumbW?: number;
@@ -73,7 +73,8 @@ export function computeGrayMetrics(
   for (let i = 0; i < n; i++) {
     const y = gray[i];
     lumaSum += y;
-    if (y > 245) glareCount++;
+    // Detect true clipped specular glare (Y >= 253) so normal white parcel paper (Y ~ 245-251) is never rejected
+    if (y >= 253) glareCount++;
     else if (y < 38) darkCount++;
   }
 
@@ -157,10 +158,10 @@ function drawGrayThumbnail(
 export function createFrameGate(options: FrameGateOptions = {}) {
   const thumbW = options.thumbW ?? DEFAULT_W;
   const thumbH = options.thumbH ?? DEFAULT_H;
-  const blurThreshold = options.blurThreshold ?? 48;
-  const moveThreshold = options.moveThreshold ?? 15;
+  const blurThreshold = options.blurThreshold ?? 25;
+  const moveThreshold = options.moveThreshold ?? 18;
   const sameSceneThreshold = options.sameSceneThreshold ?? 8.5;
-  const glareThreshold = options.glareThreshold ?? 0.22;
+  const glareThreshold = options.glareThreshold ?? 0.45;
 
   const size = thumbW * thumbH;
   const currThumb = new Uint8Array(size);
@@ -327,8 +328,8 @@ export async function captureSharpBurst(
       const canvas = captureCanvas(video, roi);
       drawGrayThumbnail(canvas, undefined, scratch, w, h, gray);
       const metrics = computeGrayMetrics(gray, w, h);
-      // Penalize excessive glare when ranking frames
-      const glarePenalty = metrics.glareRatio > 0.22 ? 0.55 : 1;
+      // Penalize excessive clipped glare when ranking frames
+      const glarePenalty = metrics.glareRatio > 0.45 ? 0.55 : 1;
       candidates.push({
         canvas,
         score: metrics.sharpness * glarePenalty,
@@ -346,12 +347,12 @@ export async function captureSharpBurst(
   for (const d of discarded) releaseCanvas(d.canvas);
 
   const best = kept[0];
-  const glareDetected = Boolean(best && best.metrics.glareRatio > 0.22);
+  const glareDetected = Boolean(best && best.metrics.glareRatio > 0.45);
   const lowLightDetected = Boolean(best && best.metrics.lowLight);
   let hint = '';
   if (glareDetected) hint = 'เอียงซองหลบแสงสะท้อน';
   else if (lowLightDetected) hint = 'แสงน้อย ลองเปิดไฟฉาย';
-  else if (best && best.metrics.sharpness < 40) hint = 'ถือซองนิ่งอีกนิด';
+  else if (best && best.metrics.sharpness < 25) hint = 'ถือซองนิ่งอีกนิด';
 
   const canvases = kept.map((k) => k.canvas);
   return {
