@@ -1,0 +1,115 @@
+import React from 'react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, Download, Mail, Trash2, X } from 'lucide-react';
+import { useAndroidBackGuard } from '../hooks/useAndroidBackGuard';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+
+interface ExitGuardModalProps {
+  itemCount: number;
+  hasIncompleteItems?: boolean;
+  onDownloadNow: () => void;
+  onOpenEmail: () => void;
+  onConfirmDiscard: () => void;
+  onCancel: () => void;
+}
+
+export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
+  itemCount,
+  hasIncompleteItems = false,
+  onDownloadNow,
+  onOpenEmail,
+  onConfirmDiscard,
+  onCancel,
+}) => {
+  useAndroidBackGuard(true, onCancel);
+  useBodyScrollLock(true);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#010101]/50 p-4 pb-safe sm:items-center"
+      onClick={onCancel}
+    >
+      {/* One UI Bottom-Anchored Floating Dialog (scrollable on very short/landscape screens) */}
+      <div
+        className="scroll-touch max-h-[90dvh] w-full max-w-md rounded-[26px] bg-white p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]">
+            <AlertTriangle className="h-5 w-5" strokeWidth={2} />
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="ปิด"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+          >
+            <X className="h-5 w-5" strokeWidth={2} />
+          </button>
+        </div>
+
+        <h3 className="mt-3 text-[16px] font-bold text-[#010101]">
+          ยังไม่ได้ส่งออก (<span className="font-mono tabular-nums">{itemCount}</span> รายการ)
+        </h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-[#636366]">
+          ระบบไม่เก็บประวัติการใช้งาน หากล้างข้อมูลตอนนี้รายการทั้งหมดจะหายทันที
+        </p>
+
+        <div className="mt-5 space-y-2.5">
+          {!hasIncompleteItems ? (
+            <>
+              <button
+                type="button"
+                onClick={onDownloadNow}
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[#D31924] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]"
+              >
+                <Download className="h-5 w-5" strokeWidth={2} />
+                ดาวน์โหลด Excel ก่อนออก
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenEmail}
+                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[#141416] px-3 py-2.5 text-xs font-bold text-white transition duration-200 active:scale-[0.97]"
+                >
+                  <Mail className="h-4 w-4" strokeWidth={2} />
+                  ส่งอีเมล
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onConfirmDiscard}
+                  className="flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full bg-[#F1F3F6] px-3 py-2.5 text-xs font-bold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                >
+                  <Trash2 className="h-4 w-4" strokeWidth={2} />
+                  ล้างข้อมูลทิ้ง
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onOpenEmail}
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-2 rounded-full bg-[#D31924] py-2.5 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]"
+              >
+                กลับไปแก้ไขรายการที่ไม่ครบ
+              </button>
+
+              <button
+                type="button"
+                onClick={onConfirmDiscard}
+                className="flex min-h-[48px] w-full select-none items-center justify-center gap-1.5 rounded-full bg-[#F1F3F6] py-2.5 text-xs font-bold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={2} />
+                ล้างข้อมูลทิ้งทั้งหมด
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};

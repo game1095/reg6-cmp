@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-red: #D31924;
+  --color-brand-red-pressed: #A9121B;
+  --color-brand-red-tint: #FDECEE;
+  --color-oneui-canvas: #F6F6F8;
+  --color-oneui-surface: #FFFFFF;
+  --color-oneui-surface-alt: #F1F3F6;
+  --color-ink-primary: #010101;
+  --color-ink-secondary: #636366;
+  --color-ink-muted: #8E8E93;
+  --color-divider: #E6E6EA;
+  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-oneui-canvas);
+    color: var(--color-ink-primary);
+    overscroll-behavior-y: contain;
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Ensure focused inputs auto-scroll clear of top bar and fixed bottom action bar */
+  input,
+  textarea,
+  select {
+    scroll-margin-top: 72px;
+    scroll-margin-bottom: 120px;
+  }
+
+  button,
+  a,
+  [role="button"],
+  label:has(input[type="file"]) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Guaranteed scroll clearance above fixed bottom pill bars on all Android screens */
+.pb-bottom-bar {
+  padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .pb-bottom-bar {
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* Smooth momentum touch scrolling for modals, bottom sheets, and dropdown lists */
+.scroll-touch {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* Dual-stroke camera reticle corners (crisp white + 1.5px dark outer halo) */
+.reticle-corner {
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.95));
+}
+
+/* Fast utilitarian scan beam for BarcodeScannerModal */
+@keyframes scan-beam {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+/* Crisp One UI confirmation (200ms) */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-scan-beam {
+  animation: scan-beam 1.8s linear infinite;
+}
+
+.animate-check-pop {
+  animation: check-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D1D1D6;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8E8E93;
+}
+
+/* Samsung One UI Range Slider (solid surfaces, zero gradients, 44px touch area) */
+.oneui-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.oneui-slider:focus {
+  outline: none;
+}
+
+.oneui-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.oneui-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -8px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2.5px solid #D31924;
+  box-shadow: 0 1px 4px rgba(1, 1, 1, 0.18);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oneui-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  border-color: #A9121B;
+}
+
+.oneui-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px #FDECEE, 0 1px 4px rgba(1, 1, 1, 0.18);
+}
+
+.oneui-slider::-moz-range-track {
+  height: 10px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.oneui-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2.5px solid #D31924;
+  box-shadow: 0 1px 4px rgba(1, 1, 1, 0.18);
+  box-sizing: border-box;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oneui-slider:active::-moz-range-thumb {
+  transform: scale(1.12);
+  border-color: #A9121B;
+}
+
+.oneui-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px #FDECEE, 0 1px 4px rgba(1, 1, 1, 0.18);
+}

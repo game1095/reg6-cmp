@@ -1,0 +1,1789 @@
+{
+  "templateSheetName": "Sheet1",
+  "templateColumns": [
+    "tracking_number",
+    "service_no",
+    "additional_service_no",
+    "reference_no",
+    "hide_sender",
+    "sender_name",
+    "sender_telephone",
+    "sender_address",
+    "sender_subdistrict",
+    "sender_district_state",
+    "sender_province_city",
+    "sender_postalcode",
+    "hide_receiver",
+    "receiver_name",
+    "receiver_telephone",
+    "receiver_address",
+    "receiver_subdistrict",
+    "receiver_district_state",
+    "receiver_province_city",
+    "receiver_postalcode",
+    "cod_amount",
+    "cod_phone_number",
+    "cod_item_name",
+    "cod_item_size",
+    "cod_item_value",
+    "cod_item_qty",
+    "cod_item_color",
+    "cod_item_volume",
+    "characteristics",
+    "insurance",
+    "box_id",
+    "box_width",
+    "box_length",
+    "box_height",
+    "total_weight"
+  ],
+  "services": [
+    {
+      "id": "2582",
+      "nameTh": "ของตีพิมพ์ ในประเทศ",
+      "nameEn": "Printed Matter",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "2583",
+      "nameTh": "ของตีพิมพ์ (หนังสือ) ในประเทศ",
+      "nameEn": "Printed Matter (Book)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "2580",
+      "nameTh": "จดหมายในประเทศ ซอง",
+      "nameEn": "Letter (Domestic)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "500006",
+      "nameTh": "จดหมายในประเทศซอง(ลงทะเบียน)",
+      "nameEn": "Letter (Registered)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "356966",
+      "nameTh": "จดหมายในประเทศหีบห่อ",
+      "nameEn": "Letter (Package)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "500007",
+      "nameTh": "จดหมายในประเทศหีบห่อ(ลงทะเบียน)",
+      "nameEn": "Letter (Registered) Package",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "2579",
+      "nameTh": "พัสดุไปรษณีย์",
+      "nameEn": "Parcel",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "356420",
+      "nameTh": "eCo-Post",
+      "nameEn": "eCo-Post",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "359339",
+      "nameTh": "eCo-Post สินค้าเกษตรแปรรูป",
+      "nameEn": "eCo-Post Agri products",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "359336",
+      "nameTh": "eCo-Post (Roll Pallet) สินค้าเกษตรแปรรูป",
+      "nameEn": "eCo-Post (Roll Pallet) Agri products",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363252",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 100 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (100 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363254",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 120 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (120 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363255",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 140 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (140 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363257",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 160 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (160 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363258",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 180 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (180 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363260",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 200 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (200 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363262",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 220 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (220 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363263",
+      "nameTh": "EMS กล่องโฟม โฟม วัสดุกันกระแทก ตัวหนอนกันกระแทก EPE FOAM 240 ซม.",
+      "nameEn": "EMS_Foam Boxes Cushioning Materials EPE Foam (240 cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "2572",
+      "nameTh": "EMS ในประเทศ",
+      "nameEn": "EMS",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363473",
+      "nameTh": "EMS ในประเทศ (ขนาดใหญ่)",
+      "nameEn": "EMS (Large)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "600446",
+      "nameTh": "EMS ในประเทศ (Thailandpostmart)",
+      "nameEn": "EMS Domestic (Thailandpostmart)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363239",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+100 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 35+35+100 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363240",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+130 ซม.",
+      "nameEn": "EMS Air Bubble/Foam box delivery 35+35+130 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363235",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+25 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 35+35+25 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363236",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+32.5 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 35+35+32.5 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363237",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+43 ซม.",
+      "nameEn": "EMS Air Bubble/Foam box delivery 35+35+43 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363238",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 35+35+65 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 35+35+65 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363249",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+100 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+100 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363251",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+130 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+130 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363241",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+25 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+25 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363244",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+32.5 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+32.5 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363247",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+43 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+43 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363248",
+      "nameTh": "EMS ในฯ วัสดุกันกระแทก (Air bubble) แบบม้วน 65+65+65 ซม.",
+      "nameEn": "EMS Air Bubble Foam box delivery 65+65+65 cm",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364060",
+      "nameTh": "EMS ในฯ All New ผลไม้สด",
+      "nameEn": "EMS Fresh fruit delivery",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "33043",
+      "nameTh": "EMS บริการพร้อมส่งL (ไม่เกิน 3 Kg.)",
+      "nameEn": "Ready-to-Send L Service (Max 3 Kg.)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "33042",
+      "nameTh": "EMS บริการพร้อมส่งM (ไม่เกิน 3 Kg.)",
+      "nameEn": "Ready-to-Send M Service (Max 3 Kg.)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "33041",
+      "nameTh": "EMS บริการพร้อมส่งS (ไม่เกิน 1 Kg.)",
+      "nameEn": "Ready-to-Send S Service (Max 1 Kg.)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "33040",
+      "nameTh": "EMS บริการพร้อมส่งSS (ไม่เกิน 1 Kg.)",
+      "nameEn": "Ready-to-Send SS Service (Max 1 Kg.)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361434",
+      "nameTh": "EMS ประตูน้ำ",
+      "nameEn": "EMS_Pratunam Post Office",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "358103",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 105 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 105cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "358104",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 120 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 120cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "358105",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 160 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 160cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363200",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 170 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 170cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363201",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 180 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 180cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363202",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 190 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 190cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363203",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 200 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 200cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363204",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 210 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 210cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363205",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 220 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 220cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363206",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 230 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 230cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "363207",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 240 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 240cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "358102",
+      "nameTh": "EMS เหมาในฯ (จัดส่งพันธุ์ไม้ ไม่เกิน 90 ซม.)",
+      "nameEn": "EMS Plants delivery (Max Dimension 90cm)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "359297",
+      "nameTh": "EMS เหมาในฯ Roll Pallet ผลไม้สด",
+      "nameEn": "EMS (Roll Pallet) Fresh fruit delivery",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364613",
+      "nameTh": "EMS เหมาในฯ ULD ผลไม้สด",
+      "nameEn": "EMS ULD (Fruit)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "8509",
+      "nameTh": "EMS Jumbo น้ำหนัก",
+      "nameEn": "EMS Jumbo Weight (Delivery)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "2584",
+      "nameTh": "EMS Jumbo สำเร็จรูป",
+      "nameEn": "EMS Jumbo Model (Delivery)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "600514",
+      "nameTh": "EMS Jumbo สำเร็จรูป (กำหนดขนาด)",
+      "nameEn": "EMS Jumbo Model Specify size",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "365836",
+      "nameTh": "EMS Jumbo OTOP เหมา Roll Pallet",
+      "nameEn": "EMS Jumbo OTOP 1 Roll Pallet (Delivery)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "365183",
+      "nameTh": "EMS LINE Family",
+      "nameEn": "EMS Line Family",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "359337",
+      "nameTh": "EMS (Roll Pallet) จัดส่งต้นไม้/กล้าพันธุ์",
+      "nameEn": "EMS (Roll Pallet) Plants delivery",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "365124",
+      "nameTh": "PLC_ลงทะเบียน",
+      "nameEn": "PLC_ลงทะเบียน",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364149",
+      "nameTh": "PLC_CPF_EMS",
+      "nameEn": "PLC_CPF_EMS",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364153",
+      "nameTh": "PLC_EParcel_Eco",
+      "nameEn": "PLC_EParcel_Eco",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364154",
+      "nameTh": "PLC_EParcel_EJumbo",
+      "nameEn": "PLC_EParcel_EJumbo",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364142",
+      "nameTh": "PLC_EParcel_EMS",
+      "nameEn": "PLC_EParcel_EMS",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364898",
+      "nameTh": "PLC_EPS_EMS",
+      "nameEn": "PLC_EPS_EMS",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364151",
+      "nameTh": "PLC_Lotto_EMS",
+      "nameEn": "PLC_Lotto_EMS",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367643",
+      "nameTh": "Travel Lite กระเป๋าเดินทาง Size L (28-32 นิ้ว)",
+      "nameEn": "EMS_Travel Lite_Next Day (Size L)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367642",
+      "nameTh": "Travel Lite กระเป๋าเดินทาง Size M (23-27 นิ้ว)",
+      "nameEn": "EMS_Travel Lite_Next Day (Size M)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367641",
+      "nameTh": "Travel Lite กระเป๋าเดินทาง Size S (ไม่เกิน 22 นิ้ว)",
+      "nameEn": "EMS_Travel Lite_Next Day (Size S)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367639",
+      "nameTh": "Travel Lite (กล่อง ค.)",
+      "nameEn": "EMS_Travel Lite (Box C)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367640",
+      "nameTh": "Travel Lite (กล่อง ง.)",
+      "nameEn": "EMS_Travel Lite (Box D)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361921",
+      "nameTh": "Travel Lite (กล่อง จ.)",
+      "nameEn": "EMS_Travel Lite (Box E)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361922",
+      "nameTh": "Travel Lite (กล่อง ฉ.)",
+      "nameEn": "EMS_Travel Lite (Box F)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361923",
+      "nameTh": "Travel Lite (กล่องธรรมดา 5)",
+      "nameEn": "EMS_Travel Lite (Standard Box 5)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361924",
+      "nameTh": "Travel Lite (กล่องธรรมดา 6)",
+      "nameEn": "EMS_Travel Lite (Standard Box 6)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361918",
+      "nameTh": "Travel Lite (กล่องสำเร็จรูป ก/กก)",
+      "nameEn": "EMS_Travel Lite (Box A/AA)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361919",
+      "nameTh": "Travel Lite (กล่องสำเร็จรูป ข)",
+      "nameEn": "EMS_Travel Lite (Box B)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361916",
+      "nameTh": "Travel Lite (ซองทุกประเภทไม่เกิน A3)",
+      "nameEn": "EMS_Travel Lite (Envelope - Max A3)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361917",
+      "nameTh": "Travel Lite (ซอง Seal Bag)",
+      "nameEn": "EMS_Travel Lite (Seal Bag Envelope)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "367644",
+      "nameTh": "Travel Lite (ถุงกอล์ฟ Golf Bag)",
+      "nameEn": "EMS_Travel Lite_Next Day (Golf Bag)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361926",
+      "nameTh": "Travel Lite (รถจักรยาน)",
+      "nameEn": "EMS_Travel Lite (Bicycle)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "361927",
+      "nameTh": "Travel Lite (สัมภาระอื่น)",
+      "nameEn": "EMS_Travel Lite (Other)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364461",
+      "nameTh": "Travel Lite - Same Day",
+      "nameEn": "EMS_Travel Lite - Same Day",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364311",
+      "nameTh": "Travel Lite Size L ฝากเป๋ากับไปรฯ (Storage)",
+      "nameEn": "Travel Lite Size L (Storage)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364310",
+      "nameTh": "Travel Lite Size M ฝากเป๋ากับไปรฯ (Storage)",
+      "nameEn": "Travel Lite Size M (Storage)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "364294",
+      "nameTh": "Travel Lite Size S ฝากเป๋ากับไปรฯ (Storage)",
+      "nameEn": "Travel Lite Size S (Storage)",
+      "type": "บริการหลัก / Main service"
+    },
+    {
+      "id": "368229",
+      "nameTh": "Travel Lite Size XS (Event) ฝากเก็บ",
+      "nameEn": "Travel Lite Size XS (Event)",
+      "type": "บริการหลัก / Main service"
+    }
+  ],
+  "addons": [
+    {
+      "id": "2611",
+      "nameTh": "ตอบรับ EMS ในประเทศ",
+      "nameEn": "AR (EMS)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "363252",
+        "363254",
+        "363255",
+        "363257",
+        "363258",
+        "363260",
+        "363262",
+        "363263",
+        "2572",
+        "363473",
+        "363239",
+        "363240",
+        "363235",
+        "363236",
+        "363237",
+        "363238",
+        "363249",
+        "363251",
+        "363241",
+        "363244",
+        "363247",
+        "363248",
+        "364060",
+        "361434",
+        "363200",
+        "363201",
+        "363202",
+        "363203",
+        "363204",
+        "363205",
+        "363206",
+        "363207",
+        "364613",
+        "365183"
+      ]
+    },
+    {
+      "id": "2616",
+      "nameTh": "ตอบรับไปรษณียภัณฑ์ในประเทศ",
+      "nameEn": "AR (Domestic - Mail)",
+      "type": "AR_ADDON",
+      "compatibleServices": [
+        "2582",
+        "2583",
+        "2580",
+        "500006",
+        "356966",
+        "500007"
+      ]
+    },
+    {
+      "id": "2617",
+      "nameTh": "ตอบรับไปรษณียภัณฑ์ในประเทศ-Track-Trace",
+      "nameEn": "AR-TT (Domestic - Mail)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "2582",
+        "2583",
+        "2580",
+        "500006",
+        "356966",
+        "500007"
+      ]
+    },
+    {
+      "id": "2618",
+      "nameTh": "ตอบรับพัสดุไปรษณีย์ในประเทศ",
+      "nameEn": "AR (Domestic - Parcel)",
+      "type": "AR_ADDON",
+      "compatibleServices": [
+        "2579"
+      ]
+    },
+    {
+      "id": "2619",
+      "nameTh": "ตอบรับพัสดุไปรษณีย์ในประเทศ-Track-Trace",
+      "nameEn": "AR-TT (Domestic - Parcel)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "2579"
+      ]
+    },
+    {
+      "id": "2629",
+      "nameTh": "รับประกัน EMS ในประเทศ",
+      "nameEn": "Insurance (DOM.-EMS)",
+      "type": "INSURANCE_ADDON",
+      "compatibleServices": [
+        "363252",
+        "363254",
+        "363255",
+        "363257",
+        "363258",
+        "363260",
+        "363262",
+        "363263",
+        "2572",
+        "363473",
+        "363239",
+        "363240",
+        "363235",
+        "363236",
+        "363237",
+        "363238",
+        "363249",
+        "363251",
+        "363241",
+        "363244",
+        "363247",
+        "363248",
+        "364060",
+        "361434",
+        "364613",
+        "365183",
+        "361921",
+        "361922",
+        "361923",
+        "361924",
+        "361918",
+        "361919",
+        "361916",
+        "361917",
+        "361926",
+        "361927",
+        "364461",
+        "364311",
+        "364310",
+        "364294"
+      ]
+    },
+    {
+      "id": "2631",
+      "nameTh": "รับประกันจดหมายในประเทศ",
+      "nameEn": "Ins. Amount (DOM.-Letter)",
+      "type": "INSURANCE_ADDON",
+      "compatibleServices": [
+        "2580",
+        "356966"
+      ]
+    },
+    {
+      "id": "2633",
+      "nameTh": "รับประกันพัสดุไปรษณีย์ในประเทศ",
+      "nameEn": "Ins. Amount (DOM.-Parcel)",
+      "type": "INSURANCE_ADDON",
+      "compatibleServices": [
+        "2579"
+      ]
+    },
+    {
+      "id": "2639",
+      "nameTh": "ลงทะเบียนไปรษณียภัณฑ์ในประเทศ",
+      "nameEn": "Registered (Domestic)",
+      "type": "REGISTERED_ADDON",
+      "compatibleServices": [
+        "2582",
+        "2583"
+      ]
+    },
+    {
+      "id": "3264",
+      "nameTh": "ค่าปฏิบัติการ รับประกัน EMS ในประเทศ",
+      "nameEn": "Ins. Operation Fee (DOM.-EMS)",
+      "type": "FEE",
+      "compatibleServices": [
+        "363252",
+        "363254",
+        "363255",
+        "363257",
+        "363258",
+        "363260",
+        "363262",
+        "363263",
+        "2572",
+        "363473",
+        "363239",
+        "363240",
+        "363235",
+        "363236",
+        "363237",
+        "363238",
+        "363249",
+        "363251",
+        "363241",
+        "363244",
+        "363247",
+        "363248",
+        "364060",
+        "361434",
+        "364613",
+        "365183",
+        "361921",
+        "361922",
+        "361923",
+        "361924",
+        "361918",
+        "361919",
+        "361916",
+        "361917",
+        "361926",
+        "361927",
+        "364461",
+        "364311",
+        "364310",
+        "364294"
+      ]
+    },
+    {
+      "id": "3265",
+      "nameTh": "ค่าปฏิบัติการ รับประกันพัสดุไปรษณีย์ในประเทศ",
+      "nameEn": "Ins. Operation Fee (DOM.-Parcel)",
+      "type": "FEE",
+      "compatibleServices": [
+        "2579"
+      ]
+    },
+    {
+      "id": "3266",
+      "nameTh": "ค่าปฏิบัติการ รับประกันจดหมายในประเทศ",
+      "nameEn": "Ins. Operation Fee (DOM.-Letter)",
+      "type": "FEE",
+      "compatibleServices": [
+        "2580",
+        "356966"
+      ]
+    },
+    {
+      "id": "8510",
+      "nameTh": "ตอบรับ EMS Jumbo",
+      "nameEn": "AR (EMS JUMBO)",
+      "type": "AR_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514",
+        "365836"
+      ]
+    },
+    {
+      "id": "8511",
+      "nameTh": "ตอบรับ EMS Jumbo -Track-Trace",
+      "nameEn": "AR Track-Trace (EMS Jumbo)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514",
+        "365836"
+      ]
+    },
+    {
+      "id": "8512",
+      "nameTh": "รับประกัน EMS Jumbo",
+      "nameEn": "Ins. Amount (EMS Jumbo)",
+      "type": "INSURANCE_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514",
+        "365836"
+      ]
+    },
+    {
+      "id": "8513",
+      "nameTh": "ค่าปฏิบัติการ รับประกัน EMS Jumbo",
+      "nameEn": "Ins. Operation Fee (EMS Jumbo)",
+      "type": "FEE",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514",
+        "365836"
+      ]
+    },
+    {
+      "id": "10117",
+      "nameTh": "ค่านำจ่าย ณ ที่อยู่ EMS Jumbo",
+      "nameEn": "Delivery EMS Jumbo",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514"
+      ]
+    },
+    {
+      "id": "356407",
+      "nameTh": "เก็บเงิน (COD) EMS (จำนวนเงิน)",
+      "nameEn": "COD EMS Amount",
+      "type": "COD_ADDON",
+      "compatibleServices": [
+        "363252",
+        "363254",
+        "363255",
+        "363257",
+        "363258",
+        "363260",
+        "363262",
+        "363263",
+        "2572",
+        "363473",
+        "363239",
+        "363240",
+        "363235",
+        "363236",
+        "363237",
+        "363238",
+        "363249",
+        "363251",
+        "363241",
+        "363244",
+        "363247",
+        "363248",
+        "364060",
+        "361434",
+        "358103",
+        "358104",
+        "358105",
+        "363200",
+        "363201",
+        "363202",
+        "363203",
+        "363204",
+        "363205",
+        "363206",
+        "363207",
+        "358102",
+        "364613",
+        "365183",
+        "359337",
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    },
+    {
+      "id": "356421",
+      "nameTh": "ตอบรับ eCo-Post-Track-Trace",
+      "nameEn": "AR-TT (eCo-Post)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "356420",
+        "359339"
+      ]
+    },
+    {
+      "id": "356964",
+      "nameTh": "ลงทะเบียนในประเทศ - จดหมายซอง",
+      "nameEn": "Registered (Domestic - Letter)",
+      "type": "REGISTERED_ADDON",
+      "compatibleServices": [
+        "500006"
+      ]
+    },
+    {
+      "id": "356965",
+      "nameTh": "ลงทะเบียนในประเทศ - จดหมายหีบห่อ",
+      "nameEn": "Registered (Domestic - Package)",
+      "type": "REGISTERED_ADDON",
+      "compatibleServices": [
+        "500007"
+      ]
+    },
+    {
+      "id": "357554",
+      "nameTh": "เก็บเงิน (COD) R (จำนวนเงิน)",
+      "nameEn": "COD R Amount",
+      "type": "COD_ADDON",
+      "compatibleServices": [
+        "359339"
+      ]
+    },
+    {
+      "id": "361869",
+      "nameTh": "ค่ารับฝาก ณ ที่อยู่ Roll (EMS Jumbo)",
+      "nameEn": "Pick Up Roll Pallet (EMS Jumbo)",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "365836"
+      ]
+    },
+    {
+      "id": "361870",
+      "nameTh": "ค่านำจ่าย ณ ที่อยู่ Roll (EMS Jumbo)",
+      "nameEn": "Delivery Roll Pallet (EMS Jumbo)",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "365836"
+      ]
+    },
+    {
+      "id": "364094",
+      "nameTh": "ค่าเข้ารับ ณ ที่อยู่ EMS Jumbo",
+      "nameEn": "Pick Up EMS Jumbo",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514"
+      ]
+    },
+    {
+      "id": "364304",
+      "nameTh": "Travel Lite Size S ฝากเก็บ (Storage)",
+      "nameEn": "Travel Lite Size S (Storage)",
+      "type": "OTHER_ADDON",
+      "compatibleServices": [
+        "364294"
+      ]
+    },
+    {
+      "id": "364313",
+      "nameTh": "Travel Lite Size M ฝากเก็บ (Storage)",
+      "nameEn": "Travel Lite Size M  (Storage)",
+      "type": "OTHER_ADDON",
+      "compatibleServices": [
+        "364310"
+      ]
+    },
+    {
+      "id": "364323",
+      "nameTh": "Travel Lite Size L ฝากเก็บ (Storage)",
+      "nameEn": "Travel Lite Size L (Storage)",
+      "type": "OTHER_ADDON",
+      "compatibleServices": [
+        "364311"
+      ]
+    },
+    {
+      "id": "600435",
+      "nameTh": "ตอบรับ eCo-Post",
+      "nameEn": "AR (eCo-Post)",
+      "type": "AR_ADDON",
+      "compatibleServices": [
+        "356420",
+        "359339"
+      ]
+    },
+    {
+      "id": "600522",
+      "nameTh": "เก็บเงิน (COD) EMS Jumbo (จำนวนเงิน)",
+      "nameEn": "COD EMS Jumbo Amount",
+      "type": "COD_ADDON",
+      "compatibleServices": [
+        "8509",
+        "2584",
+        "600514"
+      ]
+    },
+    {
+      "id": "600530",
+      "nameTh": "Addon ค่าพื้นที่พิเศษ - EMS อัตราพิเศษ ใช้คู่ Surcharge 365829",
+      "nameEn": "Add on Special Area EMS",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "363252",
+        "363254",
+        "363255",
+        "363257",
+        "363258",
+        "363260",
+        "363262",
+        "363263",
+        "363239",
+        "363240",
+        "363235",
+        "363236",
+        "363237",
+        "363238",
+        "363249",
+        "363251",
+        "363241",
+        "363244",
+        "363247",
+        "363248",
+        "364060",
+        "361434",
+        "358103",
+        "358104",
+        "358105",
+        "363200",
+        "363201",
+        "363202",
+        "363203",
+        "363204",
+        "363205",
+        "363206",
+        "363207",
+        "358102",
+        "365183",
+        "367643",
+        "367642",
+        "367641",
+        "361921",
+        "361922",
+        "361923",
+        "361924",
+        "361918",
+        "361919",
+        "361916",
+        "361917",
+        "367644",
+        "361926",
+        "361927",
+        "364461"
+      ]
+    },
+    {
+      "id": "600550",
+      "nameTh": "Addon ค่าพื้นที่พิเศษ eCo-Post อัตราพิเศษ ใช้คู่กับ Surcharge 600679",
+      "nameEn": "Add on Special Area eCo-Post",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "359339"
+      ]
+    },
+    {
+      "id": "600617",
+      "nameTh": "ค่าสิ่งของสำเร็จรูป ขนาด 100-150 ซม.",
+      "nameEn": "Addon EMS Jumbo Model 100-150 cm.",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "600514"
+      ]
+    },
+    {
+      "id": "600618",
+      "nameTh": "ค่าสิ่งของสำเร็จรูป ขนาด 150-200 ซม.",
+      "nameEn": "Addon EMS Jumbo Model 150-200 cm.",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "600514"
+      ]
+    },
+    {
+      "id": "600619",
+      "nameTh": "ค่าสิ่งของสำเร็จรูป ขนาด 200-300 ซม.",
+      "nameEn": "Addon EMS Jumbo Model 200-300 cm.",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "600514"
+      ]
+    },
+    {
+      "id": "600706",
+      "nameTh": "Addon ค่าพื้นที่พิเศษ EMS อัตราปกติ ใช้คู่กับ Surcharge 364472",
+      "nameEn": "Add on Special Area",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "2572",
+        "363473"
+      ]
+    },
+    {
+      "id": "600770",
+      "nameTh": "Addon ค่าพื้นที่พิเศษ eCo-Post อัตราปกติ ใช้คู่กับ Surcharge 364475",
+      "nameEn": "Special Area eCo-Post",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "356420"
+      ]
+    },
+    {
+      "id": "600861",
+      "nameTh": "PLC ตอบรับ EMS ในประเทศ",
+      "nameEn": "PLC AR (EMS)",
+      "type": "ARTRACK_ADDON",
+      "compatibleServices": [
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    },
+    {
+      "id": "600862",
+      "nameTh": "PLC Addon ค่าพื้นที่พิเศษ - EMS อัตราพิเศษ 0 บาท",
+      "nameEn": "PLC Add on Special Area EMS",
+      "type": "STR_ADDON",
+      "compatibleServices": [
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    },
+    {
+      "id": "600863",
+      "nameTh": "PLC ค่าปฏิบัติการ รับประกัน EMS ในประเทศ",
+      "nameEn": "PLC Ins. Operation Fee (DOM.-EMS)-copy",
+      "type": "FEE",
+      "compatibleServices": [
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    },
+    {
+      "id": "600864",
+      "nameTh": "PLC รับประกัน EMS ในประเทศ",
+      "nameEn": "PLC Insurance (DOM.-EMS)",
+      "type": "INSURANCE_ADDON",
+      "compatibleServices": [
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    },
+    {
+      "id": "600865",
+      "nameTh": "PLC เก็บเงิน (COD) EMS (จำนวนเงิน)",
+      "nameEn": "PLC COD EMS Amount",
+      "type": "COD_ADDON",
+      "compatibleServices": [
+        "364149",
+        "364142",
+        "364898",
+        "364151"
+      ]
+    }
+  ],
+  "boxes": [
+    {
+      "id": "301",
+      "nameTh": "กล่องสำเร็จรูปแบบ กก.",
+      "nameEn": "Ready Made Carton type AA",
+      "width": 11.5,
+      "length": 17.1,
+      "height": 5
+    },
+    {
+      "id": "302",
+      "nameTh": "กล่องสำเร็จรูปแบบ ก.",
+      "nameEn": "Ready Made Carton type A",
+      "width": 14,
+      "length": 20,
+      "height": 6
+    },
+    {
+      "id": "303",
+      "nameTh": "กล่องสำเร็จรูปแบบ ข.",
+      "nameEn": "Ready Made Carton type B",
+      "width": 17,
+      "length": 25,
+      "height": 9
+    },
+    {
+      "id": "304",
+      "nameTh": "กล่องสำเร็จรูปแบบ ค.",
+      "nameEn": "Ready Made Carton type C",
+      "width": 20,
+      "length": 30,
+      "height": 11
+    },
+    {
+      "id": "305",
+      "nameTh": "กล่องสำเร็จรูปแบบ ง.",
+      "nameEn": "Ready Made Carton type D",
+      "width": 22,
+      "length": 35,
+      "height": 14
+    },
+    {
+      "id": "306",
+      "nameTh": "กล่องสำเร็จรูปแบบ จ.",
+      "nameEn": "Ready Made Carton type Edd",
+      "width": 24,
+      "length": 40,
+      "height": 17
+    },
+    {
+      "id": "307",
+      "nameTh": "กล่องสำเร็จรูปแบบ ฉ.",
+      "nameEn": "Ready Made Carton type F",
+      "width": 30,
+      "length": 45,
+      "height": 20
+    },
+    {
+      "id": "308",
+      "nameTh": "กล่องธรรมดา หมายเลข 1",
+      "nameEn": "Normal Carton No.1",
+      "width": 30,
+      "length": 100,
+      "height": 30
+    },
+    {
+      "id": "309",
+      "nameTh": "กล่องธรรมดา หมายเลข 2",
+      "nameEn": "Normal Carton No.2",
+      "width": 31,
+      "length": 36,
+      "height": 20
+    },
+    {
+      "id": "310",
+      "nameTh": "กล่องธรรมดา หมายเลข 3",
+      "nameEn": "Normal Carton No.3",
+      "width": 31,
+      "length": 36,
+      "height": 26
+    },
+    {
+      "id": "311",
+      "nameTh": "กล่องธรรมดา หมายเลข 4",
+      "nameEn": "Normal Carton No.4",
+      "width": 55,
+      "length": 100,
+      "height": 55
+    },
+    {
+      "id": "312",
+      "nameTh": "กล่องธรรมดา หมายเลข 5",
+      "nameEn": "Normal Carton No.5",
+      "width": 40,
+      "length": 45,
+      "height": 35
+    },
+    {
+      "id": "313",
+      "nameTh": "กล่องธรรมดา หมายเลข 6",
+      "nameEn": "Normal Carton No.6",
+      "width": 45,
+      "length": 55,
+      "height": 40
+    },
+    {
+      "id": "314",
+      "nameTh": "ซอง ซี 6 ชนิดสี",
+      "nameEn": "Envelope C6 color",
+      "width": 11.4,
+      "length": 16.2,
+      "height": 1
+    },
+    {
+      "id": "315",
+      "nameTh": "ซองขยายข้าง",
+      "nameEn": "Enlarge Envelope",
+      "width": 22.9,
+      "length": 32.4,
+      "height": 1
+    },
+    {
+      "id": "316",
+      "nameTh": "ซองพลาสติก ขนาด A4",
+      "nameEn": "Plastic Envelope A4",
+      "width": 25,
+      "length": 35,
+      "height": 1
+    },
+    {
+      "id": "317",
+      "nameTh": "ซองคอมเมิร์ซ ขนาด A4",
+      "nameEn": "4Commerc Envelope A4",
+      "width": 25,
+      "length": 35,
+      "height": 1
+    },
+    {
+      "id": "318",
+      "nameTh": "ซองคอมเมิร์ซ ขนาด A3",
+      "nameEn": "4Commerc Envelope A3",
+      "width": 32,
+      "length": 45,
+      "height": 1
+    },
+    {
+      "id": "319",
+      "nameTh": "ซองขนาด ดีแอล",
+      "nameEn": "Envelope DL",
+      "width": 11,
+      "length": 22,
+      "height": 1
+    },
+    {
+      "id": "320",
+      "nameTh": "ซองขนาด ซี 5 สีครีม",
+      "nameEn": "Envelope C5 Cream-Colored",
+      "width": 16,
+      "length": 22,
+      "height": 1
+    },
+    {
+      "id": "321",
+      "nameTh": "ซองขนาด ซี 4 สีครีม",
+      "nameEn": "Envelope C4 Cream-Colored",
+      "width": 22.9,
+      "length": 32.4,
+      "height": 1
+    },
+    {
+      "id": "322",
+      "nameTh": "ซองกันกระแทก ซี 5",
+      "nameEn": "Padded Envelope C5",
+      "width": 16.2,
+      "length": 22.9,
+      "height": 1
+    },
+    {
+      "id": "323",
+      "nameTh": "ซองกันกระแทก ซี 4",
+      "nameEn": "Padded Envelope C4",
+      "width": 24.9,
+      "length": 32.4,
+      "height": 1
+    },
+    {
+      "id": "329",
+      "nameTh": "กล่องบรรจุผลไม้ขนาด S+ (แนวตั้ง)",
+      "nameEn": "Fruit Carton Size S+ (Vertical)",
+      "width": 26,
+      "length": 26,
+      "height": 35
+    },
+    {
+      "id": "330",
+      "nameTh": "กล่องบรรจุผลไม้ขนาด M",
+      "nameEn": "Fruit Carton Size M",
+      "width": 27.3,
+      "length": 43.3,
+      "height": 20.5
+    },
+    {
+      "id": "331",
+      "nameTh": "กล่องบรรจุผลไม้ขนาด M+",
+      "nameEn": "Fruit Carton Size M+",
+      "width": 35.3,
+      "length": 45.3,
+      "height": 25.5
+    },
+    {
+      "id": "332",
+      "nameTh": "กล่องบรรจุผลไม้ขนาด L",
+      "nameEn": "Fruit Carton Size L",
+      "width": 40.3,
+      "length": 50.3,
+      "height": 30.5
+    },
+    {
+      "id": "338",
+      "nameTh": "คอมพิวเตอร์ (รวม CPU กรณีใส่กล่องเดียวกันหรือมัดติดกัน)",
+      "nameEn": "Computer (including CPU packed in same box or tied together)",
+      "width": 50,
+      "length": 65,
+      "height": 55
+    },
+    {
+      "id": "339",
+      "nameTh": "เตาแก๊ส 1 หัว/2หัว",
+      "nameEn": "Gas stove with 1 or 2 burners",
+      "width": 45,
+      "length": 75,
+      "height": 20
+    },
+    {
+      "id": "340",
+      "nameTh": "เก้าอี้ 1 ที่นั่ง",
+      "nameEn": "1-seater chair",
+      "width": 60,
+      "length": 60,
+      "height": 100
+    },
+    {
+      "id": "341",
+      "nameTh": "จานดาวเทียม ขนาดเส้นผ่านศูนย์กลางไม่เกิน 75 ซม.",
+      "nameEn": "Satellite dish with a diameter not exceeding 75 cm",
+      "width": 75,
+      "length": 75,
+      "height": 75
+    },
+    {
+      "id": "342",
+      "nameTh": "ล้อแม็กไม่รวมยาง 1 ล้อ",
+      "nameEn": "Alloy wheel without tire (1 wheel)",
+      "width": 60,
+      "length": 60,
+      "height": 50
+    },
+    {
+      "id": "343",
+      "nameTh": "รถแบตเตอรี่สำหรับเด็ก/รถสามล้อโยกคนพิการ/วีลแชร์ (พับไม่ได้)",
+      "nameEn": "Children Battery car/tricycle for the disabled/wheelchair",
+      "width": 70,
+      "length": 150,
+      "height": 50
+    },
+    {
+      "id": "344",
+      "nameTh": "กันชนรถยนต์ขนาดด้านใดด้านหนึ่งไม่เกิน 200 ซม.",
+      "nameEn": "Car bumper with one side not exceeding 200 cm",
+      "width": 60,
+      "length": 200,
+      "height": 60
+    },
+    {
+      "id": "345",
+      "nameTh": "ยางรถยนต์นั่งส่วนบุคคล 1 ล้อ",
+      "nameEn": "Personal car tire (1 tire)",
+      "width": 60,
+      "length": 60,
+      "height": 50
+    },
+    {
+      "id": "346",
+      "nameTh": "เตาแก๊ส (รวมตู้/ชั้นวาง)",
+      "nameEn": "Gas stove (including cabinet/shelf)",
+      "width": 70,
+      "length": 70,
+      "height": 60
+    },
+    {
+      "id": "347",
+      "nameTh": "บานประตู 1 บาน ขนาดมาตราฐานไม่เกิน 90x200 ซม.",
+      "nameEn": "Door (1 standard door, size not exceeding 90x200 cm)",
+      "width": 5,
+      "length": 90,
+      "height": 200
+    },
+    {
+      "id": "348",
+      "nameTh": "เครื่องทำน้ำเย็นขนาดเล็ก",
+      "nameEn": "Small water cooler",
+      "width": 35,
+      "length": 35,
+      "height": 105
+    },
+    {
+      "id": "349",
+      "nameTh": "เครื่องสูบน้ำ/ปั้มน้ำ",
+      "nameEn": "Water pump",
+      "width": 70,
+      "length": 100,
+      "height": 60
+    },
+    {
+      "id": "350",
+      "nameTh": "ล้อแม็กพร้อมยาง 1ล้อ",
+      "nameEn": "Alloy wheel with tire (1 wheel)",
+      "width": 60,
+      "length": 60,
+      "height": 65
+    },
+    {
+      "id": "351",
+      "nameTh": "เครื่องตัดหญ้า",
+      "nameEn": "Grass cutter",
+      "width": 45,
+      "length": 170,
+      "height": 50
+    },
+    {
+      "id": "352",
+      "nameTh": "จานดาวเทียม เส้นผ่าศูนย์กลาง 75 ซม.ไม่เกิน 200 ซม.",
+      "nameEn": "Satellite dish diameter over 75-200 cm",
+      "width": 200,
+      "length": 200,
+      "height": 80
+    },
+    {
+      "id": "353",
+      "nameTh": "โซฟา 1 ที่นั่ง",
+      "nameEn": "1-seater sofa",
+      "width": 80,
+      "length": 100,
+      "height": 80
+    },
+    {
+      "id": "354",
+      "nameTh": "โทรทัศน์ไม่เกิน 21 นิ้ว",
+      "nameEn": "TV not exceeding 21 inches",
+      "width": 62,
+      "length": 62,
+      "height": 62
+    },
+    {
+      "id": "355",
+      "nameTh": "จักรเย็บผ้าอุตสาหกรรม (รวมขาถีบ)",
+      "nameEn": "Industrial sewing machine (including pedal)",
+      "width": 68,
+      "length": 70,
+      "height": 125
+    },
+    {
+      "id": "356",
+      "nameTh": "ที่นอนขนาดไม่เกิน 3.5 ฟุต",
+      "nameEn": "Mattress not exceeding 3.5 feet",
+      "width": 110,
+      "length": 200,
+      "height": 30
+    },
+    {
+      "id": "358",
+      "nameTh": "โซฟา 2 ที่นั่ง",
+      "nameEn": "2-seater sofa",
+      "width": 80,
+      "length": 160,
+      "height": 80
+    },
+    {
+      "id": "359",
+      "nameTh": "LCD TV,LED TV,Plasma TV ไม่เกิน 42 นิ้ว",
+      "nameEn": "LCD TV, LED TV, Plasma TV not exceeding 42 inches",
+      "width": 36,
+      "length": 110,
+      "height": 75
+    },
+    {
+      "id": "360",
+      "nameTh": "ลำโพง/ตู้เกมส์คอมพิวเตอร์",
+      "nameEn": "Speaker / computer game console",
+      "width": 70,
+      "length": 150,
+      "height": 100
+    },
+    {
+      "id": "361",
+      "nameTh": "พัดลมอุตสาหกรรม",
+      "nameEn": "Industrial fan",
+      "width": 60,
+      "length": 65,
+      "height": 150
+    },
+    {
+      "id": "362",
+      "nameTh": "จักรยาน/รถจักรยานพับได้ใส่กล่อง",
+      "nameEn": "Bicycle / foldable bicycle in a box",
+      "width": 65,
+      "length": 170,
+      "height": 110
+    },
+    {
+      "id": "364",
+      "nameTh": "เครื่องซักผ้า (ถังคู่/ฝาบน/ฝาหน้า)",
+      "nameEn": "Washing machine (twin tub / top load / front load)",
+      "width": 65,
+      "length": 100,
+      "height": 110
+    },
+    {
+      "id": "366",
+      "nameTh": "โทรทัศน์ไม่เกิน 29 นิ้ว",
+      "nameEn": "TV not exceeding 29 inches",
+      "width": 67,
+      "length": 80,
+      "height": 67
+    },
+    {
+      "id": "367",
+      "nameTh": "เครื่องปรับอากาศแบบแขวนผนัง",
+      "nameEn": "Wall-mounted air conditioner",
+      "width": 50,
+      "length": 140,
+      "height": 68
+    },
+    {
+      "id": "368",
+      "nameTh": "เครื่องปรับอากาศแบบตั้งพื้น",
+      "nameEn": "Floor-standing air conditioner",
+      "width": 50,
+      "length": 182,
+      "height": 92
+    },
+    {
+      "id": "369",
+      "nameTh": "รถจักรยานไฟฟ้า/รถจักรยานยนต์ไฟฟ้า",
+      "nameEn": "Electric bicycle / electric motorcycle",
+      "width": 75,
+      "length": 180,
+      "height": 110
+    },
+    {
+      "id": "370",
+      "nameTh": "โทรทัศน์เกิน 29นิ้ว แต่ไม่เกิน 40 นิ้ว",
+      "nameEn": "TV over 29 inches but not exceeding 40 inches",
+      "width": 100,
+      "length": 70,
+      "height": 80
+    },
+    {
+      "id": "371",
+      "nameTh": "LCD TV,LED TV,Plasma TV ไม่เกิน 50 นิ้ว",
+      "nameEn": "LCD TV, LED TV, Plasma TV no larger than 50 inches",
+      "width": 115,
+      "length": 30,
+      "height": 75
+    },
+    {
+      "id": "372",
+      "nameTh": "เครื่องออกกำลังกาย ขนาดด้านในด้านหนึ่งไม่เกิน 150 ซม.",
+      "nameEn": "Exercise machine with one side not exceeding 150 cm",
+      "width": 70,
+      "length": 150,
+      "height": 140
+    },
+    {
+      "id": "373",
+      "nameTh": "ตู้เย็นขนาดไม่เกิน 12 คิว",
+      "nameEn": "Refrigerator not exceeding 12 cubic feet",
+      "width": 73,
+      "length": 72,
+      "height": 170
+    },
+    {
+      "id": "374",
+      "nameTh": "ที่นอนขนาดไม่เกิน 6 ฟุต",
+      "nameEn": "Mattress not exceeding 6 feet",
+      "width": 185,
+      "length": 200,
+      "height": 35
+    },
+    {
+      "id": "375",
+      "nameTh": "โซฟา 3 ที่นั่ง",
+      "nameEn": "3-seater sofa",
+      "width": 90,
+      "length": 210,
+      "height": 85
+    },
+    {
+      "id": "376",
+      "nameTh": "ตู้เย็นขนาดไม่เกิน 15 คิว",
+      "nameEn": "Refrigerator not exceeding 15 cubic feet",
+      "width": 75,
+      "length": 75,
+      "height": 185
+    },
+    {
+      "id": "377",
+      "nameTh": "เครื่องปรับอากาศแบบตู้",
+      "nameEn": "Cabinet-type air conditioner",
+      "width": 75,
+      "length": 80,
+      "height": 180
+    },
+    {
+      "id": "378",
+      "nameTh": "จยย.ไม่เกิน 150 CC. กว้างไม่เกิน 820 มม.และไม่ใช่ทรง BigBike",
+      "nameEn": "Motorcycle not over 150 CC width not over 820 mm not BigBike",
+      "width": 75,
+      "length": 190,
+      "height": 110
+    },
+    {
+      "id": "379",
+      "nameTh": "จยย.เกิน 150-400CC.กว้างไม่เกิน 820 มม.และไม่ใช่ทรง Big Bike",
+      "nameEn": "Motorcycle 150-400 CC,width not exceeding 820 mm,not BigBike",
+      "width": 82,
+      "length": 210,
+      "height": 120
+    },
+    {
+      "id": "380",
+      "nameTh": "ตู้เสื้อผ้าประตู 1 บาน",
+      "nameEn": "1-door wardrobe",
+      "width": 60,
+      "length": 100,
+      "height": 200
+    },
+    {
+      "id": "381",
+      "nameTh": "เตียงขนาดไม่เกิน 3.5 ฟุต",
+      "nameEn": "Bed not exceeding 3.5 feet",
+      "width": 115,
+      "length": 210,
+      "height": 80
+    },
+    {
+      "id": "382",
+      "nameTh": "ตู้เสื้อผ้าประตู 2 บาน",
+      "nameEn": "2-door wardrobe",
+      "width": 60,
+      "length": 120,
+      "height": 200
+    },
+    {
+      "id": "383",
+      "nameTh": "เตียงขนาดไม่เกิน 6 ฟุต",
+      "nameEn": "Bed not exceeding 6 feet",
+      "width": 200,
+      "length": 220,
+      "height": 110
+    },
+    {
+      "id": "384",
+      "nameTh": "จยย.เกิน 400 CC./กว้างเกิน 820 มม./มีรูปทรง BigBike ทุก CC.",
+      "nameEn": "Motorcycle over 400 CC, or wider than 820 mm, or BigBike",
+      "width": 100,
+      "length": 250,
+      "height": 150
+    },
+    {
+      "id": "436",
+      "nameTh": "กำหนดขนาดเอง",
+      "nameEn": "Custom box size",
+      "width": null,
+      "length": null,
+      "height": null
+    },
+    {
+      "id": "2195",
+      "nameTh": "ซอง Seal Bag",
+      "nameEn": "Seal Bag Envelope",
+      "width": 35,
+      "length": 45,
+      "height": 1
+    },
+    {
+      "id": "2208",
+      "nameTh": "กล่องบรรจุผลไม้ขนาด S+ (แนวนอน)",
+      "nameEn": "Fruit Carton Size S+ (Horizontal)",
+      "width": 24.4,
+      "length": 37.4,
+      "height": 14.6
+    }
+  ]
+}
