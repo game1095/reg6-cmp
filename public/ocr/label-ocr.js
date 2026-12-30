@@ -405,7 +405,14 @@ self.Layout = (() => {
       s = s.replace(/(^|\s)\d(?=[ก-ฮเ-ไ])/, '$1');
     }
     return s
-      .replace(/ถน[นมบ](?=[ก-ฮเแโใไ])/g, 'ถนน')
+      .replace(/ถน[นมบห](?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
+      .replace(/(?<=^|[\s\d/])[ซชขร][่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+      .replace(/(?<=\d\s+)[รชขซ]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+      .replace(/(?<=^|[\s\d/])[รชขซ]อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
+      .replace(/(?<=\d\s+)[แเ][ยขบ][กค](?=\s*\d)/g, 'แยก')
+      .replace(/(?<=ถนน\s*[ก-ฮะ-๎]{2,})[ใไ][a-zA-Zตดค](?=\s|$)/g, 'ใต้')
+      .replace(/(?<=[ก-ฮะ-๎]{2,})ใ[aAdD](?=\s|$)/g, 'ใต้')
+      .replace(/(?<=^|[\s\d])แ[ขซช][วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง')
       .replace(/^[มบ]าย(?!อ(?:\s|$))(?=[ก-ฮเแโใไ])/, 'นาย')
       .replace(/เ[ขซชร][ดตค](?=\s*\d)/g, 'เขต')
       .replace(/(ไปรษณีย์\s*)เ[ก-ฮ]{1,3}(?=\s*\d)/g, '$1เขต');
@@ -423,11 +430,12 @@ self.Layout = (() => {
     const P = L.map(l => ({ ...l, u: l.cx * c + l.cy * s, v: l.cy * c - l.cx * s })).sort((x, y) => x.v - y.v);
     const rows = [];
     for (const l of P) {
+      const isZipTok = ZIP.test(l.text) && l.text.trim().length <= 6;
       const r = rows.find(
         r =>
           Math.abs(r.v - l.v) < 0.55 * Math.min(r.h, l.h) &&
           Math.max(r.h, l.h) < 2 * Math.min(r.h, l.h) &&
-          Math.max(l.u - l.w / 2 - r.x1, r.x0 - l.u - l.w / 2) < 1.8 * Math.max(r.h, l.h),
+          Math.max(l.u - l.w / 2 - r.x1, r.x0 - l.u - l.w / 2) < (isZipTok ? 4.5 : 1.8) * Math.max(r.h, l.h),
       );
       if (r) {
         r.p.push(l);
@@ -460,8 +468,8 @@ self.Layout = (() => {
       let best = null, gap = 1e9;
       const isRecvHead = RECEIVER_START.test(r.text);
       for (const b of out) {
-        // แยกบล็อกใหม่ทันทีเมื่อขึ้นหัวข้อ "ผู้รับ:" ต่อจากบล็อก "ผู้ส่ง:"
-        if (isRecvHead && SENDER_START.test(b[0].text)) continue;
+        // แยกบล็อกใหม่ทันทีเมื่อขึ้นหัวข้อ "ผู้รับ:/กรุณาส่ง" ต่อจากบล็อกผู้ส่ง (ทั้งที่มีคำว่า "ผู้ส่ง" หรือบล็อกที่มีรหัสไปรษณีย์แล้ว)
+        if (isRecvHead && (SENDER_START.test(b[0].text) || b.some(row => ZIP.test(row.text)))) continue;
         const q = b.at(-1), h = Math.max(q.h, r.h), g = r.v - q.v;
         if (g < 2.5 * h && h < 1.9 * Math.min(q.h, r.h) && Math.min(q.x1, r.x1) - Math.max(q.x0, r.x0) > -0.5 * h && g < gap) {
           best = b;
@@ -534,7 +542,7 @@ self.Layout = (() => {
 
 self.LabelOcr = (() => {
   const base = new URL('.', document.currentScript?.src || location.href).href;
-  const MODEL_CACHE_NAME = 'cmp-ocr-models-v3';
+  const MODEL_CACHE_NAME = 'cmp-ocr-models-v4';
   const MODEL_ALLOWLIST = ['label-ocr.js', 'ocr-engine.js', 'ocr-det.js', 'ocr-rec.js'];
 
   let worker, starting, seq = 0, chain = Promise.resolve();

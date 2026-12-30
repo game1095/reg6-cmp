@@ -113,24 +113,31 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
     const track = streamRef.current?.getVideoTracks()[0];
     if (!track) return;
     const next = !torchOn;
-    try {
-      await track.applyConstraints({
-        advanced: [{ torch: next } as MediaTrackConstraintSet],
-      });
+    const caps = track.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+    const hasCap = Boolean(caps?.torch);
+
+    const tryApply = async (constraints: MediaTrackConstraints) => {
+      try {
+        await track.applyConstraints(constraints);
+        const settings = track.getSettings?.() as (MediaTrackSettings & { torch?: boolean }) | undefined;
+        return settings?.torch === next || (hasCap && settings?.torch === undefined);
+      } catch {
+        return false;
+      }
+    };
+
+    const ok =
+      (await tryApply({ advanced: [{ torch: next } as MediaTrackConstraintSet] })) ||
+      (await tryApply({ torch: next } as MediaTrackConstraints));
+
+    if (ok) {
       setTorchOn(next);
       setTorchUnavailable(false);
       setTorchHint('');
-    } catch {
-      try {
-        await track.applyConstraints({ torch: next } as MediaTrackConstraints);
-        setTorchOn(next);
-        setTorchUnavailable(false);
-        setTorchHint('');
-      } catch {
-        setTorchOn(false);
-        setTorchUnavailable(true);
-        setTorchHint('อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับแฟลชจากเว็บ');
-      }
+    } else {
+      setTorchOn(false);
+      setTorchUnavailable(true);
+      setTorchHint('เลนส์กล้องหรือเบราว์เซอร์นี้ไม่รองรับเปิดไฟฉายจากเว็บ');
     }
   }, [torchOn]);
 

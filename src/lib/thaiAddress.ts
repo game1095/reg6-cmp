@@ -159,7 +159,15 @@ function repair(s) {
   s = s.replace(new RegExp('(?<=^|\\s)([ตอจ]) ?,(?=\\s*[' + TH + ']{3})', 'g'), '$1.');
   s = s.replace(new RegExp('(?<=^|[\\s\\d])[คด]\\.' + W, 'g'), 'ต.').replace(new RegExp('(?<=^|\\s)[aAoO]\\.' + W, 'g'), 'อ.')
     .replace(new RegExp('(?<!หมู่ ?|ม\\. ?|ที่ ?|ซอย ?|ซ\\. ?)(?<=\\s)[8๘]\\.(?=\\s*[' + TH + ']{4,}\\s*[1-9]\\d{4}(?!\\d))', 'g'), 'จ.')
-    .replace(/(?<=^|[\s\d])ห[มน][ุู]?่?\s*(?=\d)/g, 'หมู่ ');
+    .replace(/(?<=^|[\s\d])ห[มน][ุู]?่?\s*(?=\d)/g, 'หมู่ ')
+    .replace(/ถน[นมบห](?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
+    .replace(/(?<=^|[\s\d/])[ซชขร][่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+    .replace(/(?<=\d\s+)[รชขซ]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+    .replace(/(?<=^|[\s\d/])[รชขซ]อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
+    .replace(/(?<=\d\s+)[แเ][ยขบ][กค](?=\s*\d)/g, 'แยก')
+    .replace(/(?<=ถนน\s*[ก-ฮะ-๎]{2,})[ใไ][a-zA-Zตดค](?=\s|$)/g, 'ใต้')
+    .replace(/(?<=[ก-ฮะ-๎]{2,})ใ[aAdD](?=\s|$)/g, 'ใต้')
+    .replace(/(?<=^|[\s\d])แ[ขซช][วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง');
   const pool = [...s.matchAll(ZIP)].flatMap(m => BYZIP.get(m[1]) || []);
   for (const [f, m, pre] of [['t', 'ต', 'ตำบล|แขวง|ต\\.'], ['a', 'อ', 'อำเภอ|เขต|อ\\.'], ['p', 'จ', 'จังหวัด|จ\\.']])
     for (const n of new Set(pool.map(r => r[f]))) {
@@ -440,6 +448,46 @@ const ANYTEL = /(?<![\d/-])0\d{1,2}[-. ]\d{3}[-. ]?\d{3,4}(?![\d/-])|(?<=(?:โ�
 const LONE = new RegExp('(?:^|(?<=\\s))(?:(?:เบอร์\\s*)?(?:หมายเลข)?(?:โทรศัพท์|โทร|มือถือ|เบอร์|tel|phone|mobile)?\\s*[.:]*|[^\\s\\d:]{1,6}\\s*[:：])\\s*☎(?:\\s*ต่อ\\s*[\\d-]+)?', 'gi');
 function phones(s) { return [...clean(s).matchAll(PHONE)].map(m => phoneFix(m[0])).filter(phoneOk); }
 
+// ซ่อมชื่อถนน/ซอยที่ OCR อ่านเพี้ยน 1 ตัวอักษร โดยเทียบกับชื่ออำเภอ/ตำบล/จังหวัดที่ยืนยันแล้วบนซองเดียวกัน
+// เช่น "ถนนลาทรใต้" เมื่อเขตบนซองคือ "สาทร" -> "ถนนสาทรใต้" (ปลอดภัย ไม่แตะชื่อคน)
+const STREET_CONF_PAIR = new Set([
+  'ลส', 'สล', 'ดต', 'ตด', 'คด', 'ดค', 'คต', 'ตค', 'บป', 'ปบ',
+  'ขช', 'ชข', 'ขซ', 'ซข', 'ชซ', 'ซช', 'นม', 'มน', 'กถ', 'ถก',
+  'กภ', 'ภก', 'ถภ', 'ภถ', 'ทห', 'หท', 'รซ', 'ซร', 'ผพ', 'พผ',
+]);
+
+function isOneConfusedThaiDiff(a, b) {
+  if (a.length !== b.length || a.length < 4) return false;
+  let diffs = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    diffs++;
+    if (diffs > 1 || !STREET_CONF_PAIR.has(a[i] + b[i])) return false;
+  }
+  return diffs === 1;
+}
+
+function repairStreetWithRegion(address, res) {
+  const r = res.row || res.partial;
+  if (!r || !address) return address;
+  const refs = [...new Set([r.a, r.t, r.p].filter(n => n && n.length >= 4 && !n.startsWith('เมือง')))];
+  if (!refs.length) return address;
+  const suffixes = ['ใต้', 'เหนือ', 'ตะวันออก', 'ตะวันตก', 'ตัดใหม่', 'นอก', 'ใน', ''];
+  return address.replace(/(ถนน|ถ\.|ซอย|ซ\.)(\s*)([ก-ฮะ-๎]{4,})/g, (m, kw, sp, tok) => {
+    for (const ref of refs) {
+      if (tok === ref || tok.startsWith(ref)) return m;
+      for (const suf of suffixes) {
+        if (suf && !tok.endsWith(suf)) continue;
+        const base = suf ? tok.slice(0, -suf.length) : tok;
+        if (isOneConfusedThaiDiff(base, ref)) {
+          return kw + sp + ref + suf;
+        }
+      }
+    }
+    return m;
+  });
+}
+
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function stripRegion(s, res) {
   const cut = (pre, names) => { for (const n of names) if (n) s = s.replace(new RegExp('(?:' + pre + ')\\s*' + esc(n) + '(?![' + TH + '])', 'g'), ' '); };
@@ -483,7 +531,8 @@ function person(raw, zipHints) {
     const k = i > 0 ? i : j > 0 ? j : -1;
     if (k > 0) { name = one.slice(0, k); rest = one.slice(k); } else rest = one;
   }
-  const address = stripRegion(rest, res).replace(LABEL, '').replace(/\s+/g, ' ').replace(/(^[\s,;:]+|[\s,;:.]+$)/g, '');
+  const rawAddress = stripRegion(rest, res).replace(LABEL, '').replace(/\s+/g, ' ').replace(/(^[\s,;:]+|[\s,;:.]+$)/g, '');
+  const address = repairStreetWithRegion(rawAddress, res);
   return { name: name.replace(LABEL, '').replace(/(^[\s,;:]+|[\s,;:]+$)/g, ''), tel, telWarn, address, res };
 }
 

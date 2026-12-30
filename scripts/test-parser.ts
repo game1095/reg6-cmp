@@ -282,5 +282,22 @@ function assert(cond: boolean, label: string, detail?: unknown) {
   );
 }
 
+// 7. Thai Street Keyword & Same-Envelope Region Cross-Repair (e.g. รอยสาทร / ซ่อยสาทร / ถนนลาทรใa)
+{
+  const res = parseThaiLabelText(
+    'กรุณาส่ง คุณพิพัฒน์ นิตโย\n4 รอยสาทร 13 แยก 6 ถนนลาทรใa\nแขวงยานนาวา เขตสาทร\nกรุงเทพฯ 10120',
+  );
+  assert(
+    res.receiver_name === 'คุณพิพัฒน์ นิตโย' &&
+      res.receiver_address === '4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้' &&
+      res.receiver_subdistrict === 'ยานนาวา' &&
+      res.receiver_district_state === 'สาทร' &&
+      res.receiver_province_city === 'กรุงเทพมหานคร' &&
+      res.receiver_postalcode === '10120',
+    `Street OCR repair: รอยสาทร & ถนนลาทรใa -> 4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้ (got "${res.receiver_address}")`,
+    res,
+  );
+}
+
 if (failed > 0) process.exit(1);
 console.log('\nAll parser, fusion, S10 repair, Zip recovery, COD negation, and frame quality tests passed!');
