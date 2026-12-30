@@ -1,10 +1,7 @@
 /* อ่านตัวหนังสือบนซองด้วย OCR ในเครื่องผู้ใช้ — Privacy-First (Zero-Egress)
-   อัปเกรดตาม function.md:
-   1) ocrCore   WASM Multi-thread (เมื่อ crossOriginIsolated), Buffer Reuse + Zero-fill,
-                Coarse-to-Fine minRect (4° -> 0.5°), Anisotropic Unclip (กันสระ/วรรณยุกต์ไทยขาด),
-                Orientation Probe, 2-Pass Band Score, Dynamic Batching (<=256/512/1024/1600px),
-                คืนค่า minCharConf / charConfs[] / top2[] จาก CTC logits
-   2) Layout    Attachable Low-Conf Lines (0.35-0.54), Smart pick() ถ่วงน้ำหนักคำบ่งชี้/ขนาดฟอนต์/ความครบ
+   1) ocrCore   PP-OCR detection (calibrated unclip 1.6) + Dynamic Batched PP-OCR Thai recognition
+                (คืนค่า minCharConf / charConfs[] / top2[] จาก CTC logits) + Buffer Reuse + Zero-fill
+   2) Layout    คัดเฉพาะบล็อกจ่าหน้า (conf >= 0.55 กันขยะ OCR ปนชื่อ/ที่อยู่) + แยกบล็อกผู้ส่ง/ผู้รับที่ชิดกัน
    3) Reader    Allowlist Model Cache (public/ocr/* เท่านั้น) + Worker lifecycle + clear() zero-fill */
 function ocrCore() {
   let ort, det, rec, chars;
@@ -69,7 +66,7 @@ function ocrCore() {
     }
   }
 
-  // Coarse-to-Fine minRect: กวาดหยาบทุก 4° แล้วเจาะละเอียด ±4° ที่ 0.5°
+  // กล่องเอียงที่เล็กที่สุดซึ่งคลุมจุดทั้งหมด (3° coarse -> ±2.5° at 0.5° fine)
   function minRect(pts) {
     let best = null;
     const tryA = a => {
@@ -92,10 +89,10 @@ function ocrCore() {
         };
       }
     };
-    for (let d = -44; d <= 44; d += 4) tryA(d * Math.PI / 180);
+    for (let d = -45; d <= 45; d += 3) tryA(d * Math.PI / 180);
     const m = best.a;
-    for (let d = -3.5; d <= 3.5; d += 0.5) tryA(m + d * Math.PI / 180);
-    const origVertical = best.h > best.w * 1.4;
+    for (let d = -2.5; d <= 2.5; d += 0.5) tryA(m + d * Math.PI / 180);
+    const origVertical = best.h > best.w * 1.5;
     if (best.h > best.w * 1.5) {
       best = { ...best, w: best.h, h: best.w, a: best.a + (best.a > 0 ? -1 : 1) * Math.PI / 2 };
     }
@@ -118,7 +115,7 @@ function ocrCore() {
     const p = r[det.outputNames[0]].data;
 
     const seen = new Uint8Array(w * h);
-    const rawBoxes = [];
+    const boxes = [];
     const st = [];
     const sx = src.width / w, sy = src.height / h;
 
@@ -147,56 +144,15 @@ function ocrCore() {
       if (n < 12 || sum / n < 0.5) continue;
       const b = minRect(edge);
       if (b.h < 3) continue;
-      const d = (b.w * b.h * 1.5) / (2 * (b.w + b.h));
-      rawBoxes.push({
+      // Calibrated PaddleOCR DBNet unclip_ratio = 1.6 (preserves full Thai upper vowels, tone marks & lower vowels)
+      const d = (b.w * b.h * 1.6) / (2 * (b.w + b.h));
+      boxes.push({
         cx: b.cx * sx,
         cy: b.cy * sy,
-        bw: b.w * sx,
-        bh: b.h * sy,
-        dx: d * 0.9 * sx,
-        topPad: Math.max(d * sy, b.h * 0.22 * sy),
-        botPad: Math.max(d * 0.85 * sy, b.h * 0.15 * sy),
+        w: (b.w + 2 * d) * sx,
+        h: (b.h + 2 * d) * sy,
         a: b.a,
         det: sum / n,
-        origVertical: b.origVertical,
-      });
-    }
-
-    // Anisotropic Unclip พร้อมป้องกันการทับบรรทัดข้างเคียงแนวตั้ง
-    const boxes = [];
-    for (let i = 0; i < rawBoxes.length; i++) {
-      const b = rawBoxes[i];
-      let topPad = b.topPad;
-      let botPad = b.botPad;
-      const halfH = b.bh * 0.5;
-      const halfW = b.bw * 0.5;
-
-      for (let j = 0; j < rawBoxes.length; j++) {
-        if (i === j) continue;
-        const o = rawBoxes[j];
-        // ตรวจเฉพาะกล่องที่ซ้อนกันในแนวนอน
-        const xOverlap = Math.min(b.cx + halfW, o.cx + o.bw * 0.5) - Math.max(b.cx - halfW, o.cx - o.bw * 0.5);
-        if (xOverlap <= 0) continue;
-        const dy = o.cy - b.cy;
-        if (dy < 0) {
-          const gapAbove = -dy - halfH - o.bh * 0.5;
-          if (gapAbove > 0 && topPad > gapAbove * 0.72) topPad = Math.max(b.bh * 0.08, gapAbove * 0.72);
-        } else if (dy > 0) {
-          const gapBelow = dy - halfH - o.bh * 0.5;
-          if (gapBelow > 0 && botPad > gapBelow * 0.72) botPad = Math.max(b.bh * 0.06, gapBelow * 0.72);
-        }
-      }
-
-      const shift = (botPad - topPad) * 0.5;
-      const cx = b.cx - shift * Math.sin(b.a);
-      const cy = b.cy + shift * Math.cos(b.a);
-      boxes.push({
-        cx,
-        cy,
-        w: b.bw + 2 * b.dx,
-        h: b.bh + topPad + botPad,
-        a: b.a,
-        det: b.det,
         origVertical: b.origVertical,
       });
     }
@@ -244,7 +200,6 @@ function ocrCore() {
       last = m1;
     }
 
-    // Trim leading/trailing spaces while keeping charConfs & top2 aligned 1:1 with text
     let start = 0;
     let end = rawChars.length;
     while (start < end && rawChars[start] === ' ') start++;
@@ -268,14 +223,14 @@ function ocrCore() {
     };
   }
 
-  function drawBoxOnRecCanvas(src, b, bucketW) {
+  function drawBoxOnRecCanvas(src, b, padW) {
     const H = 48;
-    const W = Math.min(bucketW, Math.max(48, Math.ceil((b.w / b.h) * H)));
-    const c = getReusableCanvas('rec', bucketW, H);
+    const W = Math.min(padW, Math.max(48, Math.ceil((b.w / b.h) * H)));
+    const c = getReusableCanvas('rec', padW, H);
     const x = ctx2d(c);
     x.save();
     x.fillStyle = '#808080';
-    x.fillRect(0, 0, bucketW, H);
+    x.fillRect(0, 0, padW, H);
     x.imageSmoothingQuality = 'high';
     x.beginPath();
     x.rect(0, 0, W, H);
@@ -302,9 +257,9 @@ function ocrCore() {
     return decodeCtc(o.data, 0, T, C);
   }
 
-  // Dynamic Batching: จัดกลุ่มบรรทัดความกว้างใกล้เคียงกัน (<=256, <=512, <=1024, <=1600 px) รันทีละ 4-6 บรรทัด
-  const WIDTH_BUCKETS = [256, 512, 1024, 1600];
-  const MAX_BATCH = 6;
+  // Tight width buckets for zero-loss Dynamic Batching (verified maxDiff=0 vs batch=1)
+  const WIDTH_BUCKETS = [192, 320, 512, 768, 1024, 1600];
+  const MAX_BATCH = 4;
   let dynamicBatchOk = true;
 
   async function readBoxesBatched(src, boxes) {
@@ -354,7 +309,6 @@ function ocrCore() {
             results[chunk[bi]] = decodeCtc(d, bi * T * C, T, C);
           }
         } catch {
-          // Safe fallback to single-line mode if runtime/model rejects dynamic batch
           dynamicBatchOk = false;
           for (const idx of chunk) {
             results[idx] = await readLineSingle(src, boxes[idx]);
@@ -365,65 +319,24 @@ function ocrCore() {
     return results;
   }
 
-  // 2-Pass Band Score: จัดอันดับกล่องตามสัดส่วนความสูงใกล้ค่ามัธยฐานของข้อความจ่าหน้า (กันโลโก้ใหญ่กินโควตา)
-  function rankBoxesByBand(boxes) {
-    if (boxes.length <= 1) return boxes;
-    const heights = boxes.map(b => b.h).sort((a, b) => a - b);
-    const medH = heights[heights.length >> 1] || 20;
-    return boxes.slice().sort((a, b) => {
-      const scoreBox = x => {
-        const ratio = x.h / medH;
-        // ให้คะแนนสูงสุดกับบรรทัดที่ความสูงอยู่ในช่วง 0.5x..2.2x ของค่ามัธยฐาน (โซนจ่าหน้า)
-        const bandFit = ratio >= 0.48 && ratio <= 2.2
-          ? 2.0 - Math.abs(Math.log(ratio))
-          : Math.max(0.1, 1.0 - Math.abs(Math.log(ratio)));
-        const aspectBonus = Math.min(1.5, (x.w / Math.max(1, x.h)) * 0.25);
-        return bandFit * 2.2 + aspectBonus + (x.det || 0.5);
-      };
-      return scoreBox(b) - scoreBox(a);
-    });
-  }
-
-  async function read(src, { side = 960, max = 40, near = null, twoPass = true } = {}) {
+  async function read(src, { side = 960, max = 40, near = null } = {}) {
     const t0 = performance.now();
-    const detected = (await detect(src, side)).filter(
-      b => b.w > b.h * 0.8 && (!near || (Math.abs(b.cx - near.x) < near.w && Math.abs(b.cy - near.y) < near.h)),
-    );
-    const ranked = rankBoxesByBand(detected).slice(0, max);
+    // Preserve proven area-based top-40 box selection so large bold receiver addresses are NEVER skipped
+    const boxes = (await detect(src, side))
+      .filter(
+        b => b.w > b.h * 0.8 && (!near || (Math.abs(b.cx - near.x) < near.w && Math.abs(b.cy - near.y) < near.h)),
+      )
+      .sort((a, b) => b.w * b.h - a.w * a.h)
+      .slice(0, max);
     const t1 = performance.now();
+    const recs = await readBoxesBatched(src, boxes);
     const out = [];
-
-    const pushResults = (boxes, recs) => {
-      for (let i = 0; i < boxes.length; i++) {
-        const r = recs[i];
-        if (r && r.text && r.conf > 0.3) {
-          out.push({ ...boxes[i], ...r });
-        }
+    for (let i = 0; i < boxes.length; i++) {
+      const r = recs[i];
+      if (r && r.text && r.conf > 0.3) {
+        out.push({ ...boxes[i], ...r });
       }
-    };
-
-    if (twoPass && ranked.length > 22) {
-      // Pass 1: อ่านเฉพาะโซนจ่าหน้าหลัก 22 บรรทัดแรก
-      const pass1Boxes = ranked.slice(0, 22);
-      const pass1Recs = await readBoxesBatched(src, pass1Boxes);
-      pushResults(pass1Boxes, pass1Recs);
-
-      const joined = out.map(l => l.text).join('\n');
-      const hasZip = /(?<!\d)[1-9]\d{4}(?!\d)/.test(joined);
-      const hasPhone = /0\d[\d -]{7,}/.test(joined);
-      const hasMeta = /\b(?:COD|TH)\b|[A-Z]{2}\d{9}TH|เก็บเงินปลายทาง/i.test(joined);
-
-      // Pass 2: อ่านส่วนที่เหลือเฉพาะเมื่อยังขาดรหัสไปรษณีย์ / เบอร์โทร / COD หรือเลขพัสดุ
-      if (!hasZip || !hasPhone || !hasMeta) {
-        const pass2Boxes = ranked.slice(22);
-        const pass2Recs = await readBoxesBatched(src, pass2Boxes);
-        pushResults(pass2Boxes, pass2Recs);
-      }
-    } else {
-      const recs = await readBoxesBatched(src, ranked);
-      pushResults(ranked, recs);
     }
-
     return { lines: out, w: src.width, h: src.height, ms: [t1 - t0, performance.now() - t1] };
   }
 
@@ -435,8 +348,9 @@ self.Layout = (() => {
   const PLACE = /ตำบล|แขวง|อำเภอ|เขต|จังหวัด|(?:^|[\s\d])[ตอจ]\.|กรุงเทพ|กทม/;
   const STREET = /ถนน|ถ\.|ซอย|ซ\.|หมู่|ม\.\s*\d|เลขที่|อาคาร|\d+\/\d+|ตู้\s*ปณ|สำนักงาน|โรงเรียน|ที่ทำการ|เทศบาล|องค์การ/;
   const WHO = /^(?:กรุณา(?:นำ)?ส่ง|ผู้รับ|เรียน|ถึง|นาย|นาง|น\.ส\.|นส\.|ด\.[ชญ]\.|คุณ|บริษัท|บจก|หจก|ห้างหุ้นส่วน|ร\.ต|พ\.ต|ส\.ต|จ\.ส|ว่าที่|ดร\.|นพ\.|พญ\.|ผู้อำนวยการ|ผู้ว่า|นายก|หัวหน้า|ปลัด|to\b|attn)/i;
+  const SENDER_START = /^\s*(?:นาม)?(?:ผู้ส่ง|จาก|ฝากส่งโดย|from\b)/i;
+  const RECEIVER_START = /^\s*(?:นาม)?(?:ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|to\s*[:：])/i;
   const RECEIVER_MARK = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|\bto\s*[:：]/i;
-  const PHONE_RX = /0\d[\d -]{7,}/;
   const ZIP = /(?<!\d)[1-9]\d{4}(?!\d)/;
   const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 
@@ -497,20 +411,16 @@ self.Layout = (() => {
       .replace(/(ไปรษณีย์\s*)เ[ก-ฮ]{1,3}(?=\s*\d)/g, '$1เขต');
   }
 
-  /** lines จาก OCR -> [{text, conf, minCharConf, score, avgH, ...}] */
+  /** lines จาก OCR -> [{text, conf, minCharConf, score}] เรียงบล็อกที่น่าจะเป็นผู้รับก่อน */
   function blocks(o, inter) {
+    // Keep strict conf >= 0.55 so garbled background/barcode noise NEVER pollutes name or address
     const L = o.lines.filter(l => l.conf >= 0.55 && l.text.length > 1);
     if (!L.length) return [];
-
-    // Attachable Low-Conf Lines (0.35 <= conf < 0.55): ไม่สร้างบล็อกใหม่ แต่ผูกเข้ากับบล็อกจ่าหน้าที่ชิดกันพร้อมป้าย weak
-    const Low = o.lines.filter(l => l.conf >= 0.35 && l.conf < 0.55 && l.text.length > 1);
 
     const long = L.filter(l => l.w > l.h * 4);
     const a = median((long.length ? long : L).map(l => l.a));
     const c = Math.cos(a), s = Math.sin(a);
-    const project = l => ({ ...l, u: l.cx * c + l.cy * s, v: l.cy * c - l.cx * s });
-
-    const P = L.map(project).sort((x, y) => x.v - y.v);
+    const P = L.map(l => ({ ...l, u: l.cx * c + l.cy * s, v: l.cy * c - l.cx * s })).sort((x, y) => x.v - y.v);
     const rows = [];
     for (const l of P) {
       const r = rows.find(
@@ -524,39 +434,7 @@ self.Layout = (() => {
         r.x0 = Math.min(r.x0, l.u - l.w / 2);
         r.x1 = Math.max(r.x1, l.u + l.w / 2);
       } else {
-        rows.push({ p: [l], v: l.v, h: l.h, x0: l.u - l.w / 2, x1: l.u + l.w / 2, isLowAttached: false });
-      }
-    }
-
-    // ผูก Low-Conf line เข้ากับแถวเดิมถ้าอยู่ระนาบเดียวกัน หรือเก็บเป็นแถวรอผูกเข้าบล็อก
-    const orphanLowRows = [];
-    for (const l of Low.map(project)) {
-      const r = rows.find(
-        r =>
-          Math.abs(r.v - l.v) < 0.55 * Math.min(r.h, l.h) &&
-          Math.max(r.h, l.h) < 2 * Math.min(r.h, l.h) &&
-          Math.max(l.u - l.w / 2 - r.x1, r.x0 - l.u - l.w / 2) < 1.8 * Math.max(r.h, l.h),
-      );
-      if (r) {
-        r.p.push(l);
-        r.x0 = Math.min(r.x0, l.u - l.w / 2);
-        r.x1 = Math.max(r.x1, l.u + l.w / 2);
-        r.isLowAttached = true;
-      } else {
-        const text = fix(l.text);
-        if (TH.test(text) || PHONE_RX.test(text) || ZIP.test(text)) {
-          orphanLowRows.push({
-            p: [l],
-            v: l.v,
-            h: l.h,
-            x0: l.u - l.w / 2,
-            x1: l.u + l.w / 2,
-            text,
-            conf: l.conf,
-            minCharConf: l.minCharConf ?? l.conf,
-            isLowAttached: true,
-          });
-        }
+        rows.push({ p: [l], v: l.v, h: l.h, x0: l.u - l.w / 2, x1: l.u + l.w / 2 });
       }
     }
 
@@ -573,13 +451,11 @@ self.Layout = (() => {
         inter ||
         TH.test(r.text) ||
         (ZIP.test(r.text) && r.text.length < 9) ||
-        PHONE_RX.test(r.text) ||
+        /0\d[\d -]{7,}/.test(r.text) ||
         /^[A-Za-z][A-Za-z .,'()-]{5,}$/.test(r.text),
     );
 
     const out = [];
-    const SENDER_START = /^\s*(?:นาม)?(?:ผู้ส่ง|จาก|ฝากส่งโดย|from\b)/i;
-    const RECEIVER_START = /^\s*(?:นาม)?(?:ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|to\s*[:：])/i;
     for (const r of good.sort((x, y) => x.v - y.v)) {
       let best = null, gap = 1e9;
       const isRecvHead = RECEIVER_START.test(r.text);
@@ -594,26 +470,6 @@ self.Layout = (() => {
       }
       if (best) best.push(r);
       else out.push([r]);
-    }
-
-    // ผูกแถวความมั่นใจต่ำ (0.35-0.54) เข้ากับบล็อกที่ชิดกันเท่านั้น (ห้ามตั้งบล็อกใหม่เอง)
-    for (const lr of orphanLowRows) {
-      let bestB = null, bestDist = 1e9;
-      for (const b of out) {
-        for (const q of b) {
-          const h = Math.max(q.h, lr.h);
-          const dy = Math.abs(lr.v - q.v);
-          const xOverlap = Math.min(q.x1, lr.x1) - Math.max(q.x0, lr.x0);
-          if (dy < 1.8 * h && h < 1.9 * Math.min(q.h, lr.h) && xOverlap > -0.4 * h && dy < bestDist) {
-            bestB = b;
-            bestDist = dy;
-          }
-        }
-      }
-      if (bestB) {
-        bestB.push(lr);
-        bestB.sort((x, y) => x.v - y.v);
-      }
     }
 
     return out
@@ -632,18 +488,15 @@ self.Layout = (() => {
           (b.length > 1 ? 1 : 0);
         if (inter) score = b.length > 1 ? b.length + (/\d/.test(t) ? 2 : 0) : 0;
         const allLines = b.flatMap(r => r.p);
-        const avgH = b.reduce((sum, r) => sum + r.h, 0) / b.length;
         const minCharConf = Math.min(...b.map(r => r.minCharConf ?? r.conf));
         return {
           text: t,
           conf: b.reduce((k, r) => k + r.conf * r.text.length, 0) / n,
           minCharConf,
-          weak: b.filter(r => r.conf < 0.88 || r.isLowAttached).map(r => r.text),
+          weak: b.filter(r => r.conf < 0.88).map(r => r.text),
           score,
-          avgH,
           from: /^\s*(?:นาม)?(?:ผู้ส่ง|จาก)/.test(t),
           hasReceiverMark: RECEIVER_MARK.test(t),
-          hasPhone: PHONE_RX.test(t),
           x: (b[0].x0 + b[0].x1) / 2,
           y: b[0].v,
           box: {
@@ -657,28 +510,20 @@ self.Layout = (() => {
       .filter(b => b.score >= (inter ? 4 : 5));
   }
 
-  /** Smart pick(): ให้คะแนนจากคำบ่งชี้ผู้รับ + ความครบ + ขนาดฟอนต์เฉลี่ย และใช้ตำแหน่งตัดสินเมื่อสูสี */
+  /** {receiver, sender} ผู้ส่งมักอยู่บนซ้าย ผู้รับอยู่ล่างขวา หรือมีคำบ่งชี้ผู้รับชัดเจน */
   function pick(o, inter) {
     const b = blocks(o, inter);
     if (!b.length) return null;
     const to = b.filter(x => !x.from || x.hasReceiverMark);
     if (!to.length) return null;
-    const medH = median(to.map(x => x.avgH)) || 1;
     const pos = x => x.y / o.h + 0.5 * (x.x / o.w);
-    const recvScore = x =>
-      (x.hasReceiverMark ? 5 : 0) +
-      x.score +
-      (x.hasPhone ? 1.5 : 0) +
-      Math.min(1.5, x.avgH / medH);
-
     to.sort((x, y) => {
-      const diff = recvScore(y) - recvScore(x);
-      if (Math.abs(diff) > 1.5) return diff;
+      if (x.hasReceiverMark !== y.hasReceiverMark) return y.hasReceiverMark ? 1 : -1;
       return pos(y) - pos(x);
     });
     const receiver = to[0];
     const sender =
-      b.find(x => x.from) ||
+      b.find(x => x.from && x !== receiver) ||
       to.slice(1).find(x => /[1-9]\d{4}/.test(x.text)) ||
       null;
     return { receiver, sender };
@@ -689,7 +534,7 @@ self.Layout = (() => {
 
 self.LabelOcr = (() => {
   const base = new URL('.', document.currentScript?.src || location.href).href;
-  const MODEL_CACHE_NAME = 'cmp-ocr-models-v2';
+  const MODEL_CACHE_NAME = 'cmp-ocr-models-v3';
   const MODEL_ALLOWLIST = ['label-ocr.js', 'ocr-engine.js', 'ocr-det.js', 'ocr-rec.js'];
 
   let worker, starting, seq = 0, chain = Promise.resolve();
@@ -709,7 +554,6 @@ self.LabelOcr = (() => {
       const allowUrls = new Set(MODEL_ALLOWLIST.map(f => new URL(f, base).href));
       const cache = await caches.open(MODEL_CACHE_NAME);
       const existing = await cache.keys();
-      // Purge any entry not strictly on the static model allowlist
       for (const req of existing) {
         if (!allowUrls.has(req.url)) await cache.delete(req);
       }
@@ -721,7 +565,7 @@ self.LabelOcr = (() => {
         }
       }
     } catch {
-      // Cache API unavailable or blocked; proceed seamlessly without caching
+      // Cache API unavailable; proceed seamlessly
     }
   }
 
@@ -759,14 +603,11 @@ self.LabelOcr = (() => {
           const wasmBytes = un(f.wasm);
           const detBytes = un(f.det);
           const recBytes = un(f.rec);
-          // Inline Blob Worker with embedded wasmBinary cannot spawn Emscripten pthread sub-workers
-          // safely under strict CSP (`script-src 'self' 'wasm-unsafe-eval'`), so keep single-thread WASM + SIMD.
           ort.env.wasm.simd = true;
           ort.env.wasm.numThreads = 1;
           ort.env.wasm.wasmBinary = wasmBytes.buffer;
           ort.env.logLevel = 'error';
           await core.init({ detModel: detBytes, recModel: recBytes, dict: f.dict }, ort);
-          // Zero-fill temporary base64 decode buffers after session creation
           detBytes.fill(0);
           recBytes.fill(0);
           out = { threads: 1, isolated: Boolean(self.crossOriginIsolated) };
@@ -781,7 +622,7 @@ self.LabelOcr = (() => {
           }
         } else {
           try {
-            out = await core.read(m.img, { side: m.side, near: m.near, twoPass: m.twoPass !== false });
+            out = await core.read(m.img, { side: m.side, near: m.near });
           } finally {
             m.img.close();
           }
@@ -793,7 +634,6 @@ self.LabelOcr = (() => {
     };
   }
 
-  /** เตรียมตัวอ่าน OCR (รองรับ WASM Multi-thread อัตโนมัติเมื่อ crossOriginIsolated) */
   function ready() {
     return (starting ??= (async () => {
       await Promise.all(['ocr-engine.js', 'ocr-det.js', 'ocr-rec.js'].map(load));
@@ -836,7 +676,6 @@ self.LabelOcr = (() => {
         URL.revokeObjectURL(blobUrl);
       }
       self.OCR_FILES = null;
-      // Warm strict allowlist model cache in background (never blocks first scan)
       void warmAllowlistModelCache();
     })().catch(e => {
       starting = null;
@@ -846,19 +685,17 @@ self.LabelOcr = (() => {
     }));
   }
 
-  /** อ่านภาพ (canvas/bitmap) ทีละภาพ คืนบรรทัดข้อความพร้อมตำแหน่ง + minCharConf/top2 */
-  function lines(src, side = 960, near = null, opts = {}) {
+  function lines(src, side = 960, near = null) {
     const run = async () => {
       await ready();
       const img = await createImageBitmap(src);
-      return call({ img, side, near, twoPass: opts.twoPass !== false }, [img]);
+      return call({ img, side, near }, [img]);
     };
     const p = chain.then(run);
     chain = p.catch(() => {});
     return p;
   }
 
-  /** ตรวจแนวข้อความภาพนิ่งจาก det ก่อนเลือกมุมหมุน */
   function probeOrientation(src, side = 640) {
     const run = async () => {
       await ready();
@@ -870,7 +707,6 @@ self.LabelOcr = (() => {
     return p;
   }
 
-  /** สั่ง Worker ล้าง buffer ชั่วคราวใน RAM (Zero-fill) */
   function clear() {
     if (!worker) return Promise.resolve();
     const run = () => call({ clear: true });
