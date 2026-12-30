@@ -478,16 +478,12 @@ export function App() {
     setCurrentStep(1);
     // Zero-fill Worker RAM buffers on shift clear
     void clearOcrMemory();
-    showToast('ล้างข้อมูลทั้งหมด (จบกะ) เรียบร้อยแล้ว');
+    showToast('ล้างข้อมูลทั้งหมด (จบรอบ) เรียบร้อยแล้ว');
   }, [showToast]);
 
   const handleRequestFinish = useCallback(() => {
-    if (items.length > 0 && !isExported) {
-      setShowExitGuard(true);
-      return;
-    }
-    resetAllSessionData();
-  }, [items.length, isExported, resetAllSessionData]);
+    setShowExitGuard(true);
+  }, []);
 
   const handleConfirmDiscard = useCallback(() => {
     resetAllSessionData();
@@ -636,12 +632,11 @@ export function App() {
             <button
               type="button"
               onClick={handleRequestFinish}
-              title="ล้างข้อมูลทั้งหมด (จบกะ)"
-              className="theme-surface inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] px-3.5 text-xs font-semibold text-[var(--color-ink-primary)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-oneui-surface-press)] sm:px-4"
+              aria-label="ล้างข้อมูลทั้งหมด (จบรอบ)"
+              title="ล้างข้อมูลทั้งหมด (จบรอบ)"
+              className="theme-surface flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full border border-[var(--color-oneui-rim)] bg-[var(--color-oneui-surface)] text-[var(--color-destructive-ink)] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[var(--color-error-bg)]"
             >
-              <LogOut className="h-4 w-4 text-[var(--color-destructive-ink)]" strokeWidth={2} />
-              <span className="sm:hidden">ล้างจบกะ</span>
-              <span className="hidden sm:inline">ล้างข้อมูลทั้งหมด (จบกะ)</span>
+              <LogOut className="h-5 w-5" strokeWidth={2} />
             </button>
           </div>
         </div>
@@ -699,7 +694,7 @@ export function App() {
                   <CameraScanner
                     totalCount={items.length}
                     isTabActive={currentStep === 5 && activeInputTab === 'camera'}
-                    isModalOpen={Boolean(activeEditorId || pendingDeleteId)}
+                    isModalOpen={Boolean(activeEditorId || pendingDeleteId || showExitGuard)}
                     isBarcodeOpen={isBarcodeScannerOpen}
                     scanMode={scanMode}
                     autoSeconds={autoSeconds}
@@ -924,6 +919,7 @@ export function App() {
       {showExitGuard && (
         <ExitGuardModal
           itemCount={items.length}
+          hasUnexportedItems={items.length > 0 && !isExported}
           hasIncompleteItems={incompleteCount > 0}
           onDownloadNow={handleQuickDownload}
           onOpenEmail={() => {
