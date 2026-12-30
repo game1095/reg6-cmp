@@ -56,8 +56,8 @@ export interface ParsedSenderFields {
   weakLines: string[];
 }
 
-const SENDER_ROLE_RX = /(?:นาม)?ผู้ส่ง|ฝากส่งโดย/;
-const RECEIVER_ROLE_RX = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง/;
+const SENDER_ROLE_RX = /(?:นาม)?ผู้ส่ง|ฝากส่งโดย|(?:^|\n)\s*(?:ship\s*from|from|sender|return\s*to)\s*[:：]/i;
+const RECEIVER_ROLE_RX = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง|(?:^|\n)\s*(?:ship\s*to|deliver\s*to|recipient|consignee|to)\s*[:：]/i;
 
 function slicePasteByRole(text: string, who: 'receiver' | 'sender'): string {
   const s = text.search(SENDER_ROLE_RX);

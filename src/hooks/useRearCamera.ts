@@ -17,7 +17,15 @@ interface ExtendedMediaTrackSettings extends MediaTrackSettings {
   torch?: boolean;
 }
 
+interface ImageCaptureLike {
+  takePhoto?: (photoSettings?: Record<string, unknown>) => Promise<Blob>;
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// In-RAM only (never persisted): remember the discovered torch-capable primary rear lens
+// across CameraScanner, SenderScannerModal, and BarcodeScannerModal within the same session.
+let sharedTorchDeviceId: string | undefined;
 
 function scoreRearCameraLabel(label: string): number {
   const l = label.toLowerCase();
@@ -72,7 +80,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const activeDeviceIdRef = useRef<string | undefined>(undefined);
-  const preferredTorchDeviceIdRef = useRef<string | undefined>(undefined);
+  const preferredTorchDeviceIdRef = useRef<string | undefined>(sharedTorchDeviceId);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -136,6 +144,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
           setTorchUnavailable(false);
           if (activeDeviceIdRef.current) {
             preferredTorchDeviceIdRef.current = activeDeviceIdRef.current;
+            sharedTorchDeviceId = activeDeviceIdRef.current;
           }
         }
 
@@ -189,6 +198,14 @@ export function useRearCamera(options?: UseRearCameraOptions) {
             audio: false,
             video: {
               facingMode: { exact: 'environment' },
+              width: { ideal: 2560 },
+              height: { ideal: 1920 },
+            },
+          },
+          {
+            audio: false,
+            video: {
+              facingMode: { exact: 'environment' },
               width: { ideal: 1920 },
               height: { ideal: 1440 },
             },
@@ -238,6 +255,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
       setTorchUnavailable(false);
       if (activeDeviceIdRef.current) {
         preferredTorchDeviceIdRef.current = activeDeviceIdRef.current;
+        sharedTorchDeviceId = activeDeviceIdRef.current;
       }
       return { ok: true };
     }
@@ -271,6 +289,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
               if (caps?.torch) {
                 foundStream = probeStream;
                 preferredTorchDeviceIdRef.current = device.deviceId;
+                sharedTorchDeviceId = device.deviceId;
                 break;
               }
               probeStream.getTracks().forEach((t) => t.stop());
@@ -347,6 +366,59 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     }
   }, [zoomLevel, zoomSupported]);
 
+  /**
+   * Capture a full-sensor ISP-sharpened still photo strictly in RAM via Web ImageCapture API.
+   * Much sharper than video preview frames on Android Chrome (never writes to device gallery).
+   * Returns null if unsupported or timed out so callers seamlessly fall back to video burst.
+   */
+  const takeStillPhoto = useCallback(async (): Promise<ImageBitmap | null> => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || track.readyState !== 'live') return null;
+    const ImageCaptureCtor = (
+      window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => ImageCaptureLike }
+    ).ImageCapture;
+    if (!ImageCaptureCtor || typeof createImageBitmap !== 'function') return null;
+
+    try {
+      const capturer = new ImageCaptureCtor(track);
+      if (typeof capturer.takePhoto !== 'function') return null;
+      const blob = await Promise.race<Blob | null>([
+        capturer.takePhoto().catch(() => null),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (!blob || blob.size < 1024) return null;
+      return await createImageBitmap(blob);
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /**
+   * Trigger a quick hardware autofocus re-lock when user taps the camera viewfinder.
+   */
+  const triggerRefocus = useCallback(async (): Promise<boolean> => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return false;
+    const caps = track.getCapabilities?.() as ExtendedMediaTrackCapabilities | undefined;
+    if (!Array.isArray(caps?.focusMode)) return false;
+    try {
+      if (caps.focusMode.includes('single-shot')) {
+        await track.applyConstraints({
+          advanced: [{ focusMode: 'single-shot' } as MediaTrackConstraintSet],
+        });
+        await wait(220);
+      }
+      if (caps.focusMode.includes('continuous')) {
+        await track.applyConstraints({
+          advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const startCamera = useCallback(async (): Promise<boolean> => {
     setCameraError('');
     stopCamera();
@@ -367,8 +439,9 @@ export function useRearCamera(options?: UseRearCameraOptions) {
 
     try {
       // If we already discovered the primary torch-capable rear lens earlier, open it directly!
-      if (preferredTorchDeviceIdRef.current) {
-        stream = await openRearStreamByDeviceId(preferredTorchDeviceIdRef.current);
+      const knownTorchId = preferredTorchDeviceIdRef.current || sharedTorchDeviceId;
+      if (knownTorchId) {
+        stream = await openRearStreamByDeviceId(knownTorchId);
       }
       if (!stream) {
         stream = await openRearStreamByDeviceId();
@@ -420,6 +493,8 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     zoomSupported,
     zoomLevel,
     cycleZoom,
+    takeStillPhoto,
+    triggerRefocus,
     startCamera,
     stopCamera,
   };

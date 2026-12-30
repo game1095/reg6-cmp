@@ -13,6 +13,7 @@ import { useAndroidBackGuard } from '../hooks/useAndroidBackGuard';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useRearCamera } from '../hooks/useRearCamera';
 import {
+  isOcrReady,
   playScanSuccessFeedback,
   scanSenderFromSource,
   warmUpOcr,
@@ -43,6 +44,8 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
     torchOn,
     torchUnavailable,
     toggleTorch,
+    takeStillPhoto,
+    triggerRefocus,
     startCamera,
     stopCamera,
   } = useRearCamera();
@@ -66,19 +69,21 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
       const opened = await startCamera();
       if (!active || !opened) return;
 
-      setStatusText('กำลังโหลดตัวอ่าน OCR ภาษาไทย...');
-      try {
-        await warmUpOcr((st, p) => {
+      if (!isOcrReady()) {
+        setStatusText('กำลังโหลดตัวอ่าน OCR ภาษาไทย...');
+        try {
+          await warmUpOcr((st, p) => {
+            if (active) {
+              setStatusText(st);
+              setProgressPct(Math.round(p * 100));
+            }
+          });
+        } catch {
           if (active) {
-            setStatusText(st);
-            setProgressPct(Math.round(p * 100));
+            setStatusText('โหลดตัวอ่าน OCR ไม่สำเร็จ กรุณาลองใหม่');
           }
-        });
-      } catch {
-        if (active) {
-          setStatusText('โหลดตัวอ่าน OCR ไม่สำเร็จ กรุณาลองใหม่');
+          return;
         }
-        return;
       }
 
       if (active) {
@@ -114,6 +119,13 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
     await waitForBrowserPaint();
 
     try {
+      const isVideo = source instanceof HTMLVideoElement;
+      const displayAspect =
+        isVideo && source.clientWidth > 0 && source.clientHeight > 0
+          ? source.clientWidth / source.clientHeight
+          : undefined;
+      const stillBitmap = isVideo ? await takeStillPhoto() : null;
+
       const { parsed, hasData } = await scanSenderFromSource(
         source,
         roi,
@@ -121,7 +133,7 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
           setStatusText(st);
           setProgressPct(Math.round(p * 100));
         },
-        { useBurst: source instanceof HTMLVideoElement },
+        { useBurst: isVideo, stillBitmap, displayAspect },
       );
 
       if (!hasData) {
@@ -187,7 +199,12 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
         </div>
 
         <div className="scroll-touch flex-1 px-4 pb-3">
-          <div className="relative aspect-[4/3] max-h-[46dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]">
+          <div
+            onClick={() => {
+              if (cameraActive && !busy) void triggerRefocus();
+            }}
+            className="relative aspect-[4/3] max-h-[48dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]"
+          >
             <video
               ref={videoRef}
               playsInline
@@ -227,7 +244,8 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={async () => {
+                  onClick={async (e) => {
+                    e.stopPropagation();
                     const res = await toggleTorch();
                     if (!res.ok && res.reason) setStatusText(res.reason);
                   }}

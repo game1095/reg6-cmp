@@ -1,25 +1,31 @@
-import React, { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Banknote,
   Camera,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardPaste,
   MapPin,
   Minus,
+  Package,
   Plus,
   Search,
   Star,
+  Truck,
+  User,
   X,
-} from 'lucide-react';
-import { useAndroidBackGuard } from '../hooks/useAndroidBackGuard';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import { useCmpFavorites } from '../hooks/useCmpFavorites';
-import { useKeyboardOpen } from '../hooks/useKeyboardOpen';
+} from "lucide-react";
+import { useAndroidBackGuard } from "../hooks/useAndroidBackGuard";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useCmpFavorites } from "../hooks/useCmpFavorites";
+import { useKeyboardOpen } from "../hooks/useKeyboardOpen";
 import {
   CMP_META,
   POPULAR_BOX_IDS,
@@ -28,13 +34,21 @@ import {
   getCodAddonForService,
   getCompatibleAddons,
   getServiceById,
-} from '../lib/masterData';
-import { settleWarnings } from '../lib/reviewState';
-import { formatWeightVolume } from '../lib/shipmentFactory';
-import { parseSenderBlock, sanitizePhone, type ParsedSenderFields } from '../lib/thaiParser';
-import { AddressAutocomplete } from './AddressAutocomplete';
-import { SenderScannerModal } from './SenderScannerModal';
-import type { BatchDefaults, MasterAddressItem, SenderConfig } from '../types/cmp';
+} from "../lib/masterData";
+import { settleWarnings } from "../lib/reviewState";
+import { formatWeightVolume } from "../lib/shipmentFactory";
+import {
+  parseSenderBlock,
+  sanitizePhone,
+  type ParsedSenderFields,
+} from "../lib/thaiParser";
+import { AddressAutocomplete } from "./AddressAutocomplete";
+import { SenderScannerModal } from "./SenderScannerModal";
+import type {
+  BatchDefaults,
+  MasterAddressItem,
+  SenderConfig,
+} from "../types/cmp";
 
 interface BatchSetupPanelProps {
   step: 1 | 2 | 3 | 4;
@@ -44,39 +58,37 @@ interface BatchSetupPanelProps {
   onNext: () => void;
 }
 
-const POPULAR_SERVICE_LABELS: Record<string, { title: string; sub?: string }> = {
-  '2572': { title: 'EMS ในประเทศ', sub: 'ด่วนพิเศษ' },
-  '500006': { title: 'ลงทะเบียน (ซอง)', sub: 'จดหมายในประเทศ' },
-  '500007': { title: 'ลงทะเบียน (หีบห่อ)', sub: 'จดหมายในประเทศ' },
-  '2580': { title: 'จดหมายธรรมดา', sub: 'ซองในประเทศ' },
-  '356420': { title: 'eCo-Post', sub: 'ประหยัด ตรวจสอบได้' },
-  '2579': { title: 'พัสดุไปรษณีย์', sub: 'มาตรฐาน' },
-  '363473': { title: 'EMS ขนาดใหญ่', sub: 'ชิ้นใหญ่' },
-  '8509': { title: 'EMS Jumbo', sub: 'คิดตามน้ำหนัก' },
-};
+const POPULAR_SERVICE_LABELS: Record<string, { title: string; sub?: string }> =
+  {
+    "2572": { title: "EMS ในประเทศ", sub: "ด่วนพิเศษ" },
+    "500006": { title: "ลงทะเบียน (ซอง)", sub: "จดหมายในประเทศ" },
+    "500007": { title: "ลงทะเบียน (หีบห่อ)", sub: "จดหมายในประเทศ" },
+    "2580": { title: "จดหมายธรรมดา", sub: "ซองในประเทศ" },
+    "356420": { title: "eCo-Post", sub: "ประหยัด ตรวจสอบได้" },
+    "2579": { title: "พัสดุไปรษณีย์", sub: "มาตรฐาน" },
+    "363473": { title: "EMS ขนาดใหญ่", sub: "ชิ้นใหญ่" },
+    "8509": { title: "EMS Jumbo", sub: "คิดตามน้ำหนัก" },
+  };
 
 const POPULAR_BOX_SHORT_LABELS: Record<string, string> = {
-  '302': 'กล่อง ก.',
-  '303': 'กล่อง ข.',
-  '304': 'กล่อง ค.',
-  '305': 'กล่อง ง.',
-  '319': 'ซอง DL',
-  '320': 'ซอง C5',
-  '321': 'ซอง C4',
-  '316': 'ซอง A4',
-  '436': 'กำหนดเอง',
+  "302": "กล่อง ก.",
+  "303": "กล่อง ข.",
+  "304": "กล่อง ค.",
+  "305": "กล่อง ง.",
+  "319": "ซอง DL",
+  "320": "ซอง C5",
+  "321": "ซอง C4",
+  "316": "ซอง A4",
+  "436": "กำหนดเอง",
 };
 
-const WEIGHT_PRESETS = ['100', '250', '500', '1000'];
+const WEIGHT_PRESETS = ["100", "250", "500", "1000"];
 
 const WEIGHT_SLIDER_STOPS: readonly number[] = [
-  50, 100, 150, 200, 250, 300, 350, 400, 450, 500,
-  550, 600, 650, 700, 750, 800, 850, 900, 950, 1000,
-  1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000,
-  2500, 3000, 3500, 4000, 4500, 5000,
-  6000, 7000, 8000, 9000, 10000,
-  11000, 12000, 13000, 14000, 15000,
-  16000, 17000, 18000, 19000, 20000,
+  50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800,
+  850, 900, 950, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900,
+  2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000,
+  11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000, 20000,
 ];
 
 function weightToSliderIndex(weight: number): number {
@@ -124,40 +136,53 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
     toggleFavoriteService,
     toggleFavoriteBox,
   } = useCmpFavorites();
-  const [senderPaste, setSenderPaste] = useState('');
+  const [senderPaste, setSenderPaste] = useState("");
   const [showSenderPaste, setShowSenderPaste] = useState(false);
   const [showSenderScanner, setShowSenderScanner] = useState(false);
   const [senderWarnings, setSenderWarnings] = useState<string[]>([]);
   const [senderWeakLines, setSenderWeakLines] = useState<string[]>([]);
-  const [senderCandidates, setSenderCandidates] = useState<MasterAddressItem[]>([]);
+  const [senderCandidates, setSenderCandidates] = useState<MasterAddressItem[]>(
+    [],
+  );
 
   const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
-  const [serviceSheetFilter, setServiceSheetFilter] = useState<'all' | 'fav'>('all');
-  const [serviceSearch, setServiceSearch] = useState('');
+  const [serviceSheetFilter, setServiceSheetFilter] = useState<"all" | "fav">(
+    "all",
+  );
+  const [serviceSearch, setServiceSearch] = useState("");
   const [addonsExpanded, setAddonsExpanded] = useState(
     () => defaults.additional_service_nos.length > 0,
   );
 
   const [boxSheetOpen, setBoxSheetOpen] = useState(false);
-  const [boxSheetFilter, setBoxSheetFilter] = useState<'all' | 'fav'>('all');
-  const [boxSearch, setBoxSearch] = useState('');
+  const [boxSheetFilter, setBoxSheetFilter] = useState<"all" | "fav">("all");
+  const [boxSearch, setBoxSearch] = useState("");
 
   useAndroidBackGuard(serviceSheetOpen, () => setServiceSheetOpen(false));
   useAndroidBackGuard(boxSheetOpen, () => setBoxSheetOpen(false));
   useBodyScrollLock(serviceSheetOpen || boxSheetOpen);
 
   const compatibleAddons = useMemo(
-    () => getCompatibleAddons(defaults.service_no).filter((a) => a.type !== 'COD_ADDON'),
+    () =>
+      getCompatibleAddons(defaults.service_no).filter(
+        (a) => a.type !== "COD_ADDON",
+      ),
     [defaults.service_no],
   );
-  const codAddon = useMemo(() => getCodAddonForService(defaults.service_no), [defaults.service_no]);
+  const codAddon = useMemo(
+    () => getCodAddonForService(defaults.service_no),
+    [defaults.service_no],
+  );
 
-  const favServiceSet = useMemo(() => new Set(favoriteServiceIds), [favoriteServiceIds]);
+  const favServiceSet = useMemo(
+    () => new Set(favoriteServiceIds),
+    [favoriteServiceIds],
+  );
   const favBoxSet = useMemo(() => new Set(favoriteBoxIds), [favoriteBoxIds]);
 
   const filteredServices = useMemo(() => {
     const q = serviceSearch.trim().toLowerCase();
-    if (serviceSheetFilter === 'fav') {
+    if (serviceSheetFilter === "fav") {
       const favItems = favoriteServiceIds
         .map((id) => getServiceById(id))
         .filter((s): s is NonNullable<typeof s> => Boolean(s));
@@ -189,7 +214,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
   const filteredBoxes = useMemo(() => {
     const q = boxSearch.trim().toLowerCase();
-    if (boxSheetFilter === 'fav') {
+    if (boxSheetFilter === "fav") {
       const favItems = favoriteBoxIds
         .map((id) => getBoxById(id))
         .filter((b): b is NonNullable<typeof b> => Boolean(b));
@@ -231,18 +256,20 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
   const selectedService = getServiceById(defaults.service_no);
   const selectedBox = getBoxById(defaults.box_id);
   const isCustomServiceSelected =
-    !POPULAR_SERVICE_IDS.includes(defaults.service_no) && !favServiceSet.has(defaults.service_no);
+    !POPULAR_SERVICE_IDS.includes(defaults.service_no) &&
+    !favServiceSet.has(defaults.service_no);
   const isCustomBoxFromList =
-    !POPULAR_BOX_IDS.includes(defaults.box_id) && !favBoxSet.has(defaults.box_id);
+    !POPULAR_BOX_IDS.includes(defaults.box_id) &&
+    !favBoxSet.has(defaults.box_id);
 
   const updateSenderWithSettle = (
     nextSender: SenderConfig,
-    extraCod?: Partial<BatchDefaults['codDefaults']>,
+    extraCod?: Partial<BatchDefaults["codDefaults"]>,
   ) => {
     const settled = settleWarnings(
       { ...defaults.sender, warnings: senderWarnings },
       { ...nextSender, warnings: senderWarnings },
-      'sender',
+      "sender",
     );
     setSenderWarnings(settled.warnings ?? []);
     if (nextSender.sender_subdistrict.trim()) {
@@ -260,19 +287,25 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
   const applyParsedSender = (parsed: ParsedSenderFields) => {
     setSenderWarnings(parsed.warnings || []);
     setSenderWeakLines(parsed.weakLines || []);
-    setSenderCandidates(parsed.sender_subdistrict ? [] : parsed.addressCandidates || []);
+    setSenderCandidates(
+      parsed.sender_subdistrict ? [] : parsed.addressCandidates || [],
+    );
 
     onChange({
       ...defaults,
       sender: {
         ...defaults.sender,
         sender_name: parsed.sender_name || defaults.sender.sender_name,
-        sender_telephone: parsed.sender_telephone || defaults.sender.sender_telephone,
+        sender_telephone:
+          parsed.sender_telephone || defaults.sender.sender_telephone,
         sender_address: parsed.sender_address || defaults.sender.sender_address,
         sender_subdistrict: parsed.sender_subdistrict,
-        sender_district_state: parsed.sender_district_state || defaults.sender.sender_district_state,
-        sender_province_city: parsed.sender_province_city || defaults.sender.sender_province_city,
-        sender_postalcode: parsed.sender_postalcode || defaults.sender.sender_postalcode,
+        sender_district_state:
+          parsed.sender_district_state || defaults.sender.sender_district_state,
+        sender_province_city:
+          parsed.sender_province_city || defaults.sender.sender_province_city,
+        sender_postalcode:
+          parsed.sender_postalcode || defaults.sender.sender_postalcode,
       },
       codDefaults: {
         ...defaults.codDefaults,
@@ -287,20 +320,24 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
     if (!senderPaste.trim()) return;
     applyParsedSender(parseSenderBlock(senderPaste));
     setShowSenderPaste(false);
-    setSenderPaste('');
+    setSenderPaste("");
   };
 
   const handleServiceChange = (newServiceId: string) => {
-    const nextCompat = new Set(getCompatibleAddons(newServiceId).map((a) => a.id));
+    const nextCompat = new Set(
+      getCompatibleAddons(newServiceId).map((a) => a.id),
+    );
     onChange({
       ...defaults,
       service_no: newServiceId,
-      additional_service_nos: defaults.additional_service_nos.filter((id) => nextCompat.has(id)),
+      additional_service_nos: defaults.additional_service_nos.filter((id) =>
+        nextCompat.has(id),
+      ),
     });
   };
 
   const handleWeightChange = (rawWeight: string) => {
-    const clean = rawWeight.replace(/\D/g, '');
+    const clean = rawWeight.replace(/\D/g, "");
     onChange({
       ...defaults,
       total_weight: clean,
@@ -325,23 +362,27 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
   const nextLabel =
     step === 1
-      ? 'ถัดไป: บริการ'
+      ? "ถัดไป: บริการ"
       : step === 2
-        ? 'ถัดไป: บรรจุภัณฑ์'
+        ? "ถัดไป: บรรจุภัณฑ์"
         : step === 3
-          ? 'ถัดไป: COD'
-          : 'ถัดไป: สแกนผู้รับ';
+          ? "ถัดไป: COD"
+          : "ถัดไป: สแกนผู้รับ";
 
-  const hasSenderNotices = senderWarnings.length > 0 || senderWeakLines.length > 0;
+  const hasSenderNotices =
+    senderWarnings.length > 0 || senderWeakLines.length > 0;
   const activeAddonCount = defaults.additional_service_nos.filter((id) =>
     compatibleAddons.some((a) => a.id === id),
   ).length;
 
   const numericWeight = Number.parseInt(defaults.total_weight, 10) || 0;
   const weightSliderIdx = weightToSliderIndex(numericWeight);
-  const weightSliderPercent = (weightSliderIdx / (WEIGHT_SLIDER_STOPS.length - 1)) * 100;
+  const weightSliderPercent =
+    (weightSliderIdx / (WEIGHT_SLIDER_STOPS.length - 1)) * 100;
   const weightKgLabel =
-    numericWeight >= 1000 ? `${Number((numericWeight / 1000).toFixed(2))} กก.` : null;
+    numericWeight >= 1000
+      ? `${Number((numericWeight / 1000).toFixed(2))} กก.`
+      : null;
 
   return (
     <div className="pb-bottom-bar mx-auto flex w-full max-w-3xl flex-col gap-3.5">
@@ -349,13 +390,18 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
       {step === 1 && (
         <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[16px] font-bold text-[#010101]">ข้อมูลผู้ส่ง</h2>
+            <h2 className="text-[16px] font-bold text-[#010101]">
+              ข้อมูลผู้ส่ง
+            </h2>
             <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101]">
               <input
                 type="checkbox"
                 checked={defaults.useSameSenderForAll}
                 onChange={(e) =>
-                  onChange({ ...defaults, useSameSenderForAll: e.target.checked })
+                  onChange({
+                    ...defaults,
+                    useSameSenderForAll: e.target.checked,
+                  })
                 }
                 className="h-4 w-4 rounded accent-[#D31924]"
               />
@@ -373,8 +419,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               }}
               className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                 !showSenderPaste
-                  ? 'bg-[#141416] text-white'
-                  : 'text-[#636366] active:bg-[#E6E6EA]'
+                  ? "bg-[#141416] text-white"
+                  : "text-[#636366] active:bg-[#E6E6EA]"
               }`}
             >
               <Camera className="h-4 w-4" strokeWidth={2} />
@@ -386,8 +432,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               onClick={() => setShowSenderPaste((v) => !v)}
               className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                 showSenderPaste
-                  ? 'bg-[#141416] text-white'
-                  : 'text-[#636366] active:bg-[#E6E6EA]'
+                  ? "bg-[#141416] text-white"
+                  : "text-[#636366] active:bg-[#E6E6EA]"
               }`}
             >
               <ClipboardPaste className="h-4 w-4" strokeWidth={2} />
@@ -420,49 +466,50 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               ))}
               {senderWeakLines.length > 0 && (
                 <div className="pl-5 text-[11px]">
-                  <strong>อ่านไม่ชัด:</strong> {senderWeakLines.join(' · ')}
+                  <strong>อ่านไม่ชัด:</strong> {senderWeakLines.join(" · ")}
                 </div>
               )}
             </div>
           )}
 
-          {!defaults.sender.sender_subdistrict.trim() && senderCandidates.length > 0 && (
-            <div className="space-y-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
-                <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
-                <span>
-                  เลือกตำบลผู้ส่ง รหัส{' '}
-                  <span className="font-mono tabular-nums">
-                    {defaults.sender.sender_postalcode || '—'}
-                  </span>{' '}
-                  ({senderCandidates.length})
-                </span>
+          {!defaults.sender.sender_subdistrict.trim() &&
+            senderCandidates.length > 0 && (
+              <div className="space-y-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+                  <MapPin className="h-4 w-4 shrink-0" strokeWidth={2} />
+                  <span>
+                    เลือกตำบลผู้ส่ง รหัส{" "}
+                    <span className="font-mono tabular-nums">
+                      {defaults.sender.sender_postalcode || "—"}
+                    </span>{" "}
+                    ({senderCandidates.length})
+                  </span>
+                </div>
+                <div className="scroll-touch flex max-h-36 flex-wrap gap-1.5">
+                  {senderCandidates.map((c, idx) => (
+                    <button
+                      key={`${c.postalcode}-${c.subdistrict}-${c.district}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        updateSenderWithSettle({
+                          ...defaults.sender,
+                          sender_subdistrict: c.subdistrict,
+                          sender_district_state: c.district,
+                          sender_province_city: c.province,
+                          sender_postalcode: c.postalcode,
+                        })
+                      }
+                      className="min-h-[48px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97] active:bg-[#FDECEE]"
+                    >
+                      {c.subdistrict}
+                      <span className="ml-1 text-[11px] font-normal text-[#8E8E93]">
+                        ({c.district})
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="scroll-touch flex max-h-36 flex-wrap gap-1.5">
-                {senderCandidates.map((c, idx) => (
-                  <button
-                    key={`${c.postalcode}-${c.subdistrict}-${c.district}-${idx}`}
-                    type="button"
-                    onClick={() =>
-                      updateSenderWithSettle({
-                        ...defaults.sender,
-                        sender_subdistrict: c.subdistrict,
-                        sender_district_state: c.district,
-                        sender_province_city: c.province,
-                        sender_postalcode: c.postalcode,
-                      })
-                    }
-                    className="min-h-[48px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97] active:bg-[#FDECEE]"
-                  >
-                    {c.subdistrict}
-                    <span className="ml-1 text-[11px] font-normal text-[#8E8E93]">
-                      ({c.district})
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+            )}
 
           {showSenderPaste && (
             <div className="space-y-3 rounded-[20px] bg-[#F1F3F6] p-3.5">
@@ -536,20 +583,28 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
             <div className="sm:col-span-2">
               <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                ที่อยู่ผู้ส่ง (บ้านเลขที่ / หมู่ / ซอย / ถนน){' '}
+                ที่อยู่ผู้ส่ง (บ้านเลขที่ / หมู่ / ซอย / ถนน){" "}
                 <span className="text-[#D31924]">*</span>
               </label>
-              <input
-                type="text"
+              <textarea
+                rows={3}
+                ref={(el) => {
+                  if (!el) return;
+                  el.style.height = "auto";
+                  el.style.height = `${Math.min(200, Math.max(96, el.scrollHeight))}px`;
+                }}
                 value={defaults.sender.sender_address}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const next = e.target.value.replace(/\r?\n/g, " ");
                   onChange({
                     ...defaults,
-                    sender: { ...defaults.sender, sender_address: e.target.value },
-                  })
-                }
-                placeholder="เช่น 154 ม.1 ถ.พหลโยธิน"
-                className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    sender: { ...defaults.sender, sender_address: next },
+                  });
+                  e.currentTarget.style.height = "auto";
+                  e.currentTarget.style.height = `${Math.min(200, Math.max(96, e.currentTarget.scrollHeight))}px`;
+                }}
+                placeholder="เช่น 154 ม.1 ถ.พหลโยธิน อาคาร/ห้อง"
+                className="min-h-[96px] max-h-[200px] w-full resize-none rounded-[20px] bg-[#F1F3F6] px-4 py-3 text-[15px] leading-relaxed text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
               />
             </div>
 
@@ -580,14 +635,20 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
         <div className="space-y-3.5">
           <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
             <div>
-              <h2 className="text-[16px] font-bold text-[#010101]">เลือกบริการฝากส่ง</h2>
-              <p className="mt-0.5 text-[13px] text-[#8E8E93]">แตะบริการหลักที่ใช้ส่งในรอบนี้</p>
+              <h2 className="text-[16px] font-bold text-[#010101]">
+                เลือกบริการฝากส่ง
+              </h2>
+              <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+                แตะบริการหลักที่ใช้ส่งในรอบนี้
+              </p>
             </div>
 
             {isCustomServiceSelected && selectedService && (
               <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[#FDECEE] px-4 py-3 ring-[1.5px] ring-[#D31924]">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#A9121B]">บริการที่เลือก</div>
+                  <div className="text-[11px] font-semibold text-[#A9121B]">
+                    บริการที่เลือก
+                  </div>
                   <div className="truncate text-[15px] font-bold text-[#010101]">
                     {selectedService.nameTh}
                   </div>
@@ -619,14 +680,17 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     />
                     <span>
                       รายการโปรด (
-                      <span className="font-mono tabular-nums">{favoriteServiceIds.length}</span>)
+                      <span className="font-mono tabular-nums">
+                        {favoriteServiceIds.length}
+                      </span>
+                      )
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setServiceSearch('');
-                      setServiceSheetFilter('fav');
+                      setServiceSearch("");
+                      setServiceSheetFilter("fav");
                       setServiceSheetOpen(true);
                     }}
                     className="rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#636366] active:scale-[0.97]"
@@ -649,14 +713,14 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => handleServiceChange(sid)}
                         className={`flex min-h-[60px] select-none items-center justify-between gap-2 rounded-[20px] px-3.5 py-3 text-left transition duration-200 active:scale-[0.97] ${
                           active
-                            ? 'bg-[#FDECEE] ring-[1.5px] ring-[#D31924]'
-                            : 'bg-[#F1F3F6] active:bg-[#E6E6EA]'
+                            ? "bg-[#FDECEE] ring-[1.5px] ring-[#D31924]"
+                            : "bg-[#F1F3F6] active:bg-[#E6E6EA]"
                         }`}
                       >
                         <div className="min-w-0">
                           <div
                             className={`line-clamp-2 text-[13px] font-bold leading-snug sm:text-sm ${
-                              active ? 'text-[#A9121B]' : 'text-[#010101]'
+                              active ? "text-[#A9121B]" : "text-[#010101]"
                             }`}
                           >
                             {meta?.title || svc.nameTh}
@@ -670,10 +734,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                            active ? 'bg-[#D31924] text-white' : 'bg-white'
+                            active ? "bg-[#D31924] text-white" : "bg-white"
                           }`}
                         >
-                          {active && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                          {active && (
+                            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          )}
                         </span>
                       </button>
                     );
@@ -686,7 +752,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {popularServicesWithoutFavs.length > 0 && (
               <div className="space-y-2">
                 {favoriteServiceIds.length > 0 && (
-                  <div className="text-[13px] font-medium text-[#636366]">บริการยอดนิยม</div>
+                  <div className="text-[13px] font-medium text-[#636366]">
+                    บริการยอดนิยม
+                  </div>
                 )}
                 <div className="grid grid-cols-2 gap-2.5">
                   {popularServicesWithoutFavs.map((sid) => {
@@ -702,14 +770,14 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => handleServiceChange(sid)}
                         className={`flex min-h-[60px] select-none items-center justify-between gap-2 rounded-[20px] px-3.5 py-3 text-left transition duration-200 active:scale-[0.97] ${
                           active
-                            ? 'bg-[#FDECEE] ring-[1.5px] ring-[#D31924]'
-                            : 'bg-[#F1F3F6] active:bg-[#E6E6EA]'
+                            ? "bg-[#FDECEE] ring-[1.5px] ring-[#D31924]"
+                            : "bg-[#F1F3F6] active:bg-[#E6E6EA]"
                         }`}
                       >
                         <div className="min-w-0">
                           <div
                             className={`line-clamp-2 text-[13px] font-bold leading-snug sm:text-sm ${
-                              active ? 'text-[#A9121B]' : 'text-[#010101]'
+                              active ? "text-[#A9121B]" : "text-[#010101]"
                             }`}
                           >
                             {meta?.title || svc.nameTh}
@@ -723,10 +791,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                            active ? 'bg-[#D31924] text-white' : 'bg-white'
+                            active ? "bg-[#D31924] text-white" : "bg-white"
                           }`}
                         >
-                          {active && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                          {active && (
+                            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          )}
                         </span>
                       </button>
                     );
@@ -739,19 +809,26 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             <button
               type="button"
               onClick={() => {
-                setServiceSearch('');
-                setServiceSheetFilter('all');
+                setServiceSearch("");
+                setServiceSheetFilter("all");
                 setServiceSheetOpen(true);
               }}
               className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <Search className="h-4 w-4 shrink-0 text-[#636366]" strokeWidth={2} />
+                <Search
+                  className="h-4 w-4 shrink-0 text-[#636366]"
+                  strokeWidth={2}
+                />
                 <span className="truncate text-[13px] font-semibold text-[#010101]">
-                  บริการอื่นทั้งหมด ({CMP_META.services.length}) · กดดาวเพื่อปักหมุด
+                  บริการอื่นทั้งหมด ({CMP_META.services.length}) ·
+                  กดดาวเพื่อปักหมุด
                 </span>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#8E8E93]" strokeWidth={2} />
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-[#8E8E93]"
+                strokeWidth={2}
+              />
             </button>
           </section>
 
@@ -764,7 +841,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 className="flex min-h-[56px] w-full select-none items-center justify-between gap-2 px-5 py-3.5 text-left active:bg-[#F1F3F6]/60"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-[15px] font-bold text-[#010101]">บริการเสริม</span>
+                  <span className="text-[15px] font-bold text-[#010101]">
+                    บริการเสริม
+                  </span>
                   <span className="text-xs text-[#8E8E93]">(ไม่บังคับ)</span>
                   {activeAddonCount > 0 && (
                     <span className="rounded-full bg-[#FDECEE] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#D31924]">
@@ -774,7 +853,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 </div>
                 <ChevronDown
                   className={`h-5 w-5 shrink-0 text-[#636366] transition-transform duration-200 ${
-                    addonsExpanded ? 'rotate-180' : ''
+                    addonsExpanded ? "rotate-180" : ""
                   }`}
                   strokeWidth={2}
                 />
@@ -783,13 +862,15 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               {addonsExpanded && (
                 <div className="pb-2">
                   {compatibleAddons.map((addon) => {
-                    const active = defaults.additional_service_nos.includes(addon.id);
+                    const active = defaults.additional_service_nos.includes(
+                      addon.id,
+                    );
                     return (
                       <div key={addon.id}>
                         <div className="mx-4 border-t border-[#E6E6EA]" />
                         <label
                           className={`flex min-h-[52px] cursor-pointer select-none items-center gap-3 px-5 py-3 transition duration-150 ${
-                            active ? 'bg-[#FDECEE]/60' : 'active:bg-[#F1F3F6]'
+                            active ? "bg-[#FDECEE]/60" : "active:bg-[#F1F3F6]"
                           }`}
                         >
                           <input
@@ -800,7 +881,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                           />
                           <span
                             className={`text-[13px] leading-snug sm:text-sm ${
-                              active ? 'font-bold text-[#A9121B]' : 'font-medium text-[#010101]'
+                              active
+                                ? "font-bold text-[#A9121B]"
+                                : "font-medium text-[#010101]"
                             }`}
                           >
                             {addon.nameTh}
@@ -825,7 +908,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <h2 className="text-[16px] font-bold text-[#010101]">
                 น้ำหนักเริ่มต้น <span className="text-[#D31924]">*</span>
               </h2>
-              <span className="text-xs text-[#8E8E93]">ปรับรายซองได้ภายหลัง</span>
+              <span className="text-xs text-[#8E8E93]">
+                ปรับรายซองได้ภายหลัง
+              </span>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -844,7 +929,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                   </span>
                 )}
               </div>
-              <span className="shrink-0 text-[13px] font-semibold text-[#636366]">กรัม</span>
+              <span className="shrink-0 text-[13px] font-semibold text-[#636366]">
+                กรัม
+              </span>
             </div>
 
             {/* One UI Tactile Weight Slider with -/+ Fine Stepper */}
@@ -852,7 +939,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleWeightChange(String(stepWeightValue(numericWeight, -1)))}
+                  onClick={() =>
+                    handleWeightChange(
+                      String(stepWeightValue(numericWeight, -1)),
+                    )
+                  }
                   disabled={numericWeight <= WEIGHT_SLIDER_STOPS[0]}
                   aria-label="ลดน้ำหนัก"
                   className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#010101] transition duration-200 active:scale-[0.95] active:bg-[#E6E6EA] disabled:opacity-40"
@@ -888,7 +979,11 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => handleWeightChange(String(stepWeightValue(numericWeight, 1)))}
+                  onClick={() =>
+                    handleWeightChange(
+                      String(stepWeightValue(numericWeight, 1)),
+                    )
+                  }
                   aria-label="เพิ่มน้ำหนัก"
                   className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#010101] transition duration-200 active:scale-[0.95] active:bg-[#E6E6EA]"
                 >
@@ -914,8 +1009,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     onClick={() => handleWeightChange(w)}
                     className={`min-h-[44px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
                       active
-                        ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                        : 'bg-[#F1F3F6] text-[#636366]'
+                        ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
+                        : "bg-[#F1F3F6] text-[#636366]"
                     }`}
                   >
                     {w} ก.
@@ -928,21 +1023,27 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
           {/* Box Size Focus Block */}
           <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
             <div>
-              <h2 className="text-[16px] font-bold text-[#010101]">ขนาดบรรจุภัณฑ์</h2>
+              <h2 className="text-[16px] font-bold text-[#010101]">
+                ขนาดบรรจุภัณฑ์
+              </h2>
               {selectedBox && selectedBox.width ? (
                 <p className="mt-0.5 font-mono text-xs tabular-nums text-[#8E8E93]">
-                  {selectedBox.nameTh} · {selectedBox.width}×{selectedBox.length}×
-                  {selectedBox.height} ซม.
+                  {selectedBox.nameTh} · {selectedBox.width}×
+                  {selectedBox.length}×{selectedBox.height} ซม.
                 </p>
               ) : (
-                <p className="mt-0.5 text-[13px] text-[#8E8E93]">เลือกกล่องหรือซองมาตรฐาน</p>
+                <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+                  เลือกกล่องหรือซองมาตรฐาน
+                </p>
               )}
             </div>
 
             {isCustomBoxFromList && selectedBox && (
               <div className="flex items-center justify-between gap-2 rounded-[20px] bg-[#FDECEE] px-4 py-3 ring-[1.5px] ring-[#D31924]">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#A9121B]">บรรจุภัณฑ์ที่เลือก</div>
+                  <div className="text-[11px] font-semibold text-[#A9121B]">
+                    บรรจุภัณฑ์ที่เลือก
+                  </div>
                   <div className="truncate text-[15px] font-bold text-[#010101]">
                     {selectedBox.nameTh}
                   </div>
@@ -974,14 +1075,17 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     />
                     <span>
                       รายการโปรด (
-                      <span className="font-mono tabular-nums">{favoriteBoxIds.length}</span>)
+                      <span className="font-mono tabular-nums">
+                        {favoriteBoxIds.length}
+                      </span>
+                      )
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setBoxSearch('');
-                      setBoxSheetFilter('fav');
+                      setBoxSearch("");
+                      setBoxSheetFilter("fav");
                       setBoxSheetOpen(true);
                     }}
                     className="rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#636366] active:scale-[0.97]"
@@ -995,7 +1099,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     const box = getBoxById(bid);
                     if (!box) return null;
                     const active = defaults.box_id === bid;
-                    const shortName = POPULAR_BOX_SHORT_LABELS[bid] || box.nameTh;
+                    const shortName =
+                      POPULAR_BOX_SHORT_LABELS[bid] || box.nameTh;
 
                     return (
                       <button
@@ -1004,8 +1109,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => onChange({ ...defaults, box_id: bid })}
                         className={`flex min-h-[58px] select-none flex-col items-center justify-center rounded-[20px] px-2 py-2.5 text-center transition duration-200 active:scale-[0.97] ${
                           active
-                            ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                            : 'bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]'
+                            ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
+                            : "bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]"
                         }`}
                       >
                         <span className="line-clamp-2 max-w-full text-[12px] font-bold leading-tight sm:text-[13px]">
@@ -1027,14 +1132,17 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             {popularBoxesWithoutFavs.length > 0 && (
               <div className="space-y-2">
                 {favoriteBoxIds.length > 0 && (
-                  <div className="text-[13px] font-medium text-[#636366]">ขนาดยอดนิยม</div>
+                  <div className="text-[13px] font-medium text-[#636366]">
+                    ขนาดยอดนิยม
+                  </div>
                 )}
                 <div className="grid grid-cols-3 gap-2.5">
                   {popularBoxesWithoutFavs.map((bid) => {
                     const box = getBoxById(bid);
                     if (!box) return null;
                     const active = defaults.box_id === bid;
-                    const shortName = POPULAR_BOX_SHORT_LABELS[bid] || box.nameTh;
+                    const shortName =
+                      POPULAR_BOX_SHORT_LABELS[bid] || box.nameTh;
 
                     return (
                       <button
@@ -1043,8 +1151,8 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                         onClick={() => onChange({ ...defaults, box_id: bid })}
                         className={`flex min-h-[58px] select-none flex-col items-center justify-center rounded-[20px] px-2 py-2.5 text-center transition duration-200 active:scale-[0.97] ${
                           active
-                            ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                            : 'bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]'
+                            ? "bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]"
+                            : "bg-[#F1F3F6] text-[#010101] active:bg-[#E6E6EA]"
                         }`}
                       >
                         <span className="max-w-full truncate text-[12px] font-bold leading-tight sm:text-[13px]">
@@ -1062,7 +1170,7 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               </div>
             )}
 
-            {defaults.box_id === '436' && (
+            {defaults.box_id === "436" && (
               <div className="rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-3.5">
                 <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
                   <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2} />
@@ -1077,7 +1185,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                       type="number"
                       min={1}
                       value={defaults.box_width}
-                      onChange={(e) => onChange({ ...defaults, box_width: e.target.value })}
+                      onChange={(e) =>
+                        onChange({ ...defaults, box_width: e.target.value })
+                      }
                       placeholder="15"
                       className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                     />
@@ -1090,7 +1200,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                       type="number"
                       min={1}
                       value={defaults.box_length}
-                      onChange={(e) => onChange({ ...defaults, box_length: e.target.value })}
+                      onChange={(e) =>
+                        onChange({ ...defaults, box_length: e.target.value })
+                      }
                       placeholder="20"
                       className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                     />
@@ -1103,7 +1215,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                       type="number"
                       min={1}
                       value={defaults.box_height}
-                      onChange={(e) => onChange({ ...defaults, box_height: e.target.value })}
+                      onChange={(e) =>
+                        onChange({ ...defaults, box_height: e.target.value })
+                      }
                       placeholder="10"
                       className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                     />
@@ -1116,248 +1230,372 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
             <button
               type="button"
               onClick={() => {
-                setBoxSearch('');
-                setBoxSheetFilter('all');
+                setBoxSearch("");
+                setBoxSheetFilter("all");
                 setBoxSheetOpen(true);
               }}
               className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-left transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA]"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <Search className="h-4 w-4 shrink-0 text-[#636366]" strokeWidth={2} />
+                <Search
+                  className="h-4 w-4 shrink-0 text-[#636366]"
+                  strokeWidth={2}
+                />
                 <span className="truncate text-[13px] font-semibold text-[#010101]">
-                  บรรจุภัณฑ์อื่นทั้งหมด ({CMP_META.boxes.length}) · กดดาวเพื่อปักหมุด
+                  บรรจุภัณฑ์อื่นทั้งหมด ({CMP_META.boxes.length}) ·
+                  กดดาวเพื่อปักหมุด
                 </span>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#8E8E93]" strokeWidth={2} />
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-[#8E8E93]"
+                strokeWidth={2}
+              />
             </button>
           </section>
         </div>
       )}
 
-      {/* STEP 4: เก็บเงินปลายทาง COD — Segmented Pill Control + Soft Filled Inputs */}
+      {/* STEP 4: เก็บเงินปลายทาง COD — One UI Focus Blocks + Segmented Pill Control (design.md 7.4) */}
       {step === 4 && (
-        <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[16px] font-bold text-[#010101]">เก็บเงินปลายทาง (COD)</h2>
-            {codAddon ? (
-              <span className="rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#15803D]">
-                รองรับ COD
-              </span>
-            ) : (
-              <span className="rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#8E8E93]">
-                บริการนี้ไม่รองรับ COD
-              </span>
-            )}
-          </div>
+        <div className="space-y-3.5">
+          <section className="space-y-4 rounded-[26px] bg-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-bold text-[#010101]">
+                  เก็บเงินปลายทาง (COD)
+                </h2>
+                <p className="mt-0.5 text-[13px] text-[#8E8E93]">
+                  เลือกว่าพัสดุรอบนี้มีการเก็บเงินปลายทางหรือไม่
+                </p>
+              </div>
+              {codAddon ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#15803D]">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>รองรับ COD</span>
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F1F3F6] px-3 py-1 text-[11px] font-semibold text-[#8E8E93]">
+                  <AlertCircle className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span>บริการนี้ไม่รองรับ COD</span>
+                </span>
+              )}
+            </div>
 
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...defaults,
-                  codDefaults: { ...defaults.codDefaults, hasCod: false },
-                })
-              }
-              className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
-                !defaults.codDefaults.hasCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
-              }`}
-            >
-              {!defaults.codDefaults.hasCod && <Check className="h-4 w-4" strokeWidth={2.5} />}
-              <span>ไม่มี COD</span>
-            </button>
+            {/* Full-Width One UI Segmented Pill Control */}
+            <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...defaults,
+                    codDefaults: { ...defaults.codDefaults, hasCod: false },
+                  })
+                }
+                className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
+                  !defaults.codDefaults.hasCod
+                    ? "bg-[#141416] text-white"
+                    : "text-[#636366]"
+                }`}
+              >
+                {!defaults.codDefaults.hasCod && (
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                )}
+                <span>ไม่มี COD</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...defaults,
-                  codDefaults: {
-                    ...defaults.codDefaults,
-                    hasCod: true,
-                    cod_phone_number:
-                      defaults.codDefaults.cod_phone_number || defaults.sender.sender_telephone,
-                  },
-                })
-              }
-              className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
-                defaults.codDefaults.hasCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
-              }`}
-            >
-              {defaults.codDefaults.hasCod && <Check className="h-4 w-4" strokeWidth={2.5} />}
-              <span>มี COD</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...defaults,
+                    codDefaults: {
+                      ...defaults.codDefaults,
+                      hasCod: true,
+                      cod_phone_number:
+                        defaults.codDefaults.cod_phone_number ||
+                        defaults.sender.sender_telephone,
+                    },
+                  })
+                }
+                className={`flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-bold transition duration-200 active:scale-[0.97] ${
+                  defaults.codDefaults.hasCod
+                    ? "bg-[#D31924] text-white"
+                    : "text-[#636366]"
+                }`}
+              >
+                {defaults.codDefaults.hasCod && (
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                )}
+                <span>มี COD</span>
+              </button>
+            </div>
 
-          {defaults.codDefaults.hasCod && (
-            <div className="space-y-4 pt-1">
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                    เบอร์ Wallet@Post
-                  </label>
-                  <input
-                    type="tel"
-                    value={defaults.codDefaults.cod_phone_number}
-                    onChange={(e) => {
-                      const clean = sanitizePhone(e.target.value);
-                      onChange({
-                        ...defaults,
-                        codDefaults: {
-                          ...defaults.codDefaults,
-                          cod_phone_number: clean,
-                          codPhoneCustom: clean !== defaults.sender.sender_telephone,
-                        },
-                      });
-                    }}
-                    placeholder="0891234567"
-                    className="min-h-[48px] w-full select-text rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
-                  />
-                  <p className="mt-1.5 text-[11px] font-medium text-[#B45309]">
-                    ต้องเป็นเบอร์ที่ลงทะเบียน Wallet@Post กับไปรษณีย์ไทยแล้ว
-                  </p>
+            {!defaults.codDefaults.hasCod ? (
+              <div className="flex items-start gap-3 rounded-[20px] bg-[#F1F3F6] p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#636366]">
+                  <Banknote className="h-5 w-5" strokeWidth={2} />
                 </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
-                    ชื่อสินค้าเริ่มต้น
-                  </label>
-                  <input
-                    type="text"
-                    value={defaults.codDefaults.cod_item_name}
-                    onChange={(e) =>
-                      onChange({
-                        ...defaults,
-                        codDefaults: { ...defaults.codDefaults, cod_item_name: e.target.value },
-                      })
-                    }
-                    placeholder="เสื้อผ้า, อาหารแห้ง"
-                    className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
-                  />
+                <div className="min-w-0">
+                  <div className="text-[14px] font-bold text-[#010101]">
+                    ไม่เปิด COD เริ่มต้นในรอบนี้
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#636366]">
+                    หากหน้าซองมีข้อความ COD ระบบจะตรวจจับและเติมยอดเงินให้อัตโนมัติ หรือเปิดเพิ่มทีละซองได้ภายหลัง
+                  </p>
                 </div>
               </div>
+            ) : (
+              <div className="space-y-4 pt-1">
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                      เบอร์ Wallet@Post <span className="text-[#D31924]">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={defaults.codDefaults.cod_phone_number}
+                      onChange={(e) => {
+                        const clean = sanitizePhone(e.target.value);
+                        onChange({
+                          ...defaults,
+                          codDefaults: {
+                            ...defaults.codDefaults,
+                            cod_phone_number: clean,
+                            codPhoneCustom:
+                              clean !== defaults.sender.sender_telephone,
+                          },
+                        });
+                      }}
+                      placeholder="0891234567"
+                      className="min-h-[48px] w-full select-text rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    />
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[#B45309]">
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={2}
+                      />
+                      <span>
+                        ต้องเป็นเบอร์ที่ลงทะเบียน Wallet@Post กับไปรษณีย์ไทยแล้ว
+                      </span>
+                    </p>
+                  </div>
 
-              <div className="space-y-3 rounded-[20px] bg-[#F1F3F6] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[13px] font-bold text-[#010101]">
-                    รายละเอียดสินค้า (ขนาด / สี / ปริมาตร)
-                  </span>
-                  <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">
-                    <button
-                      type="button"
-                      onClick={() =>
+                  <div>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#636366]">
+                      ชื่อสินค้าเริ่มต้น
+                    </label>
+                    <input
+                      type="text"
+                      value={defaults.codDefaults.cod_item_name}
+                      onChange={(e) =>
                         onChange({
                           ...defaults,
-                          codDefaults: { ...defaults.codDefaults, codDetailMode: 'shared' },
+                          codDefaults: {
+                            ...defaults.codDefaults,
+                            cod_item_name: e.target.value,
+                          },
                         })
                       }
-                      className={`min-h-[36px] select-none rounded-full px-3 py-1 text-xs font-semibold transition duration-150 ${
-                        defaults.codDefaults.codDetailMode === 'shared'
-                          ? 'bg-[#141416] text-white'
-                          : 'text-[#636366]'
-                      }`}
-                    >
-                      ใช้ค่าเดียวกัน
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...defaults,
-                          codDefaults: { ...defaults.codDefaults, codDetailMode: 'per-item' },
-                        })
-                      }
-                      className={`min-h-[36px] select-none rounded-full px-3 py-1 text-xs font-semibold transition duration-150 ${
-                        defaults.codDefaults.codDetailMode === 'per-item'
-                          ? 'bg-[#141416] text-white'
-                          : 'text-[#636366]'
-                      }`}
-                    >
-                      แยกทีละซอง
-                    </button>
+                      placeholder="เสื้อผ้า, อาหารแห้ง"
+                      className="min-h-[48px] w-full rounded-[18px] bg-[#F1F3F6] px-4 py-2.5 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                    />
                   </div>
                 </div>
 
-                {defaults.codDefaults.codDetailMode === 'shared' ? (
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
-                        ขนาด
-                      </label>
-                      <input
-                        type="text"
-                        value={defaults.codDefaults.cod_item_size}
-                        onChange={(e) =>
-                          onChange({
-                            ...defaults,
-                            codDefaults: { ...defaults.codDefaults, cod_item_size: e.target.value },
-                          })
-                        }
-                        placeholder="มาตรฐาน / M"
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-sm text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
-                      />
+                <div className="space-y-3 rounded-[20px] bg-[#F1F3F6] p-4">
+                  <div className="space-y-2">
+                    <div className="text-[13px] font-bold text-[#010101]">
+                      รายละเอียดสินค้า (ขนาด / สี / ปริมาตร)
                     </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
-                        สี
-                      </label>
-                      <input
-                        type="text"
-                        value={defaults.codDefaults.cod_item_color}
-                        onChange={(e) =>
+                    <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">
+                      <button
+                        type="button"
+                        onClick={() =>
                           onChange({
                             ...defaults,
                             codDefaults: {
                               ...defaults.codDefaults,
-                              cod_item_color: e.target.value,
+                              codDetailMode: "shared",
                             },
                           })
                         }
-                        placeholder="คละสี / ดำ"
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-sm text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
-                        น้ำหนัก/ปริมาตร (กรัม)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={defaults.codDefaults.cod_item_volume}
-                        onChange={(e) => {
-                          const numericOnly = e.target.value.replace(/[^\d.]/g, '');
+                        className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+                          defaults.codDefaults.codDetailMode === "shared"
+                            ? "bg-[#141416] text-white"
+                            : "text-[#636366]"
+                        }`}
+                      >
+                        ใช้ค่าเดียวกัน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
                           onChange({
                             ...defaults,
                             codDefaults: {
                               ...defaults.codDefaults,
-                              cod_item_volume: numericOnly,
-                              codVolumeCustom: numericOnly !== '',
+                              codDetailMode: "per-item",
                             },
-                          });
-                        }}
-                        placeholder={defaults.total_weight || '500'}
-                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
-                      />
+                          })
+                        }
+                        className={`min-h-[48px] select-none rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+                          defaults.codDefaults.codDetailMode === "per-item"
+                            ? "bg-[#141416] text-white"
+                            : "text-[#636366]"
+                        }`}
+                      >
+                        แยกทีละซอง
+                      </button>
                     </div>
                   </div>
-                ) : (
-                  <p className="text-xs text-[#636366]">
-                    เมื่อสแกนพบซอง COD จะมีช่องกรอกขนาด สี และน้ำหนักแยกทีละซอง
-                  </p>
+
+                  {defaults.codDefaults.codDetailMode === "shared" ? (
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                          ขนาด
+                        </label>
+                        <input
+                          type="text"
+                          value={defaults.codDefaults.cod_item_size}
+                          onChange={(e) =>
+                            onChange({
+                              ...defaults,
+                              codDefaults: {
+                                ...defaults.codDefaults,
+                                cod_item_size: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="มาตรฐาน / M"
+                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                          สี
+                        </label>
+                        <input
+                          type="text"
+                          value={defaults.codDefaults.cod_item_color}
+                          onChange={(e) =>
+                            onChange({
+                              ...defaults,
+                              codDefaults: {
+                                ...defaults.codDefaults,
+                                cod_item_color: e.target.value,
+                              },
+                            })
+                          }
+                          placeholder="คละสี / ดำ"
+                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 text-[15px] text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-[#636366]">
+                          น้ำหนัก/ปริมาตร (กรัม)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={defaults.codDefaults.cod_item_volume}
+                          onChange={(e) => {
+                            const numericOnly = e.target.value.replace(
+                              /[^\d.]/g,
+                              "",
+                            );
+                            onChange({
+                              ...defaults,
+                              codDefaults: {
+                                ...defaults.codDefaults,
+                                cod_item_volume: numericOnly,
+                                codVolumeCustom: numericOnly !== "",
+                              },
+                            });
+                          }}
+                          placeholder={defaults.total_weight || "500"}
+                          className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-[15px] tabular-nums text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-[#636366]">
+                      เมื่อสแกนพบซอง COD จะมีช่องกรอกขนาด สี และน้ำหนักแยกทีละซอง
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Focus Block 2: สรุปค่าเริ่มต้นก่อนเริ่มสแกน (Pre-Scan Summary) */}
+          <section className="rounded-[26px] bg-white p-5 sm:p-6">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-bold text-[#010101]">
+                สรุปค่าเริ่มต้นรอบนี้
+              </h3>
+              <span className="rounded-full bg-[#F1F3F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#636366]">
+                พร้อมสแกนผู้รับ
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#E6E6EA]">
+              <div className="flex items-center gap-3 py-2.5 first:pt-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                  <User className="h-5 w-5" strokeWidth={2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-medium text-[#8E8E93]">ผู้ส่ง</div>
+                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                    {defaults.sender.sender_name.trim() || "ยังไม่กรอกชื่อผู้ส่ง"}
+                  </div>
+                </div>
+                {defaults.sender.sender_postalcode && (
+                  <span className="shrink-0 rounded-full bg-[#F1F3F6] px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#636366]">
+                    {defaults.sender.sender_postalcode}
+                  </span>
                 )}
               </div>
+
+              <div className="flex items-center gap-3 py-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                  <Truck className="h-5 w-5" strokeWidth={2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-medium text-[#8E8E93]">บริการฝากส่ง</div>
+                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                    {selectedService?.nameTh || defaults.service_no}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 py-2.5 last:pb-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366]">
+                  <Package className="h-5 w-5" strokeWidth={2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-medium text-[#8E8E93]">
+                    บรรจุภัณฑ์และน้ำหนัก
+                  </div>
+                  <div className="truncate text-[13px] font-semibold text-[#010101]">
+                    {selectedBox?.nameTh || defaults.box_id} ·{" "}
+                    <span className="font-mono tabular-nums">
+                      {defaults.total_weight || "500"} ก.
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-          )}
-        </section>
+          </section>
+        </div>
       )}
 
       {/* One UI Floating Pill Bottom Action Bar — switches to in-flow when keyboard opens so "ถัดไป" never disappears */}
       <div
         className={
           keyboardOpen
-            ? 'pt-1'
-            : 'fixed inset-x-0 bottom-0 z-30 bg-[#F6F6F8] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0'
+            ? "pt-1"
+            : "fixed inset-x-0 bottom-0 z-30 bg-[#F6F6F8] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0"
         }
       >
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5">
@@ -1433,25 +1671,29 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
                   <button
                     type="button"
-                    onClick={() => setServiceSheetFilter('all')}
+                    onClick={() => setServiceSheetFilter("all")}
                     className={`min-h-[48px] select-none rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
-                      serviceSheetFilter === 'all' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                      serviceSheetFilter === "all"
+                        ? "bg-[#141416] text-white"
+                        : "text-[#636366]"
                     }`}
                   >
                     ทั้งหมด ({CMP_META.services.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setServiceSheetFilter('fav')}
+                    onClick={() => setServiceSheetFilter("fav")}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
-                      serviceSheetFilter === 'fav' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                      serviceSheetFilter === "fav"
+                        ? "bg-[#141416] text-white"
+                        : "text-[#636366]"
                     }`}
                   >
                     <Star
                       className={`h-3.5 w-3.5 ${
                         favoriteServiceIds.length > 0
-                          ? 'fill-[#F59E0B] text-[#F59E0B]'
-                          : 'text-current'
+                          ? "fill-[#F59E0B] text-[#F59E0B]"
+                          : "text-current"
                       }`}
                       strokeWidth={2}
                     />
@@ -1465,9 +1707,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="scroll-touch flex-1 pb-safe">
                 {filteredServices.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#8E8E93]">
-                    {serviceSheetFilter === 'fav'
+                    {serviceSheetFilter === "fav"
                       ? 'ยังไม่มีรายการโปรด แตะแท็บ "ทั้งหมด" แล้วกดรูปดาวเพื่อปักหมุด'
-                      : 'ไม่พบบริการที่ค้นหา'}
+                      : "ไม่พบบริการที่ค้นหา"}
                   </div>
                 ) : (
                   filteredServices.map((s, idx) => {
@@ -1475,10 +1717,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     const isFav = favServiceSet.has(s.id);
                     return (
                       <div key={s.id}>
-                        {idx > 0 && <div className="mx-4 border-t border-[#E6E6EA]" />}
+                        {idx > 0 && (
+                          <div className="mx-4 border-t border-[#E6E6EA]" />
+                        )}
                         <div
                           className={`flex min-h-[56px] items-center gap-2 pr-3 pl-5 transition duration-150 ${
-                            active ? 'bg-[#FDECEE]' : 'bg-white'
+                            active ? "bg-[#FDECEE]" : "bg-white"
                           }`}
                         >
                           <button
@@ -1492,7 +1736,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             <div className="min-w-0">
                               <div
                                 className={`text-[14px] leading-snug ${
-                                  active ? 'font-bold text-[#A9121B]' : 'font-medium text-[#010101]'
+                                  active
+                                    ? "font-bold text-[#A9121B]"
+                                    : "font-medium text-[#010101]"
                                 }`}
                               >
                                 {s.nameTh}
@@ -1505,7 +1751,10 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             </div>
                             {active && (
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D31924] text-white">
-                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                <Check
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={2.5}
+                                />
                               </span>
                             )}
                           </button>
@@ -1513,14 +1762,18 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => toggleFavoriteService(s.id)}
-                            aria-label={isFav ? 'เอาออกจากรายการโปรด' : 'เพิ่มเป็นรายการโปรด'}
+                            aria-label={
+                              isFav
+                                ? "เอาออกจากรายการโปรด"
+                                : "เพิ่มเป็นรายการโปรด"
+                            }
                             className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] transition duration-200 active:scale-[0.95]"
                           >
                             <Star
                               className={`h-5 w-5 ${
                                 isFav
-                                  ? 'fill-[#F59E0B] text-[#F59E0B]'
-                                  : 'text-[#8E8E93]'
+                                  ? "fill-[#F59E0B] text-[#F59E0B]"
+                                  : "text-[#8E8E93]"
                               }`}
                               strokeWidth={2}
                             />
@@ -1584,25 +1837,29 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                 <div className="grid grid-cols-2 gap-1 rounded-full bg-[#F1F3F6] p-1">
                   <button
                     type="button"
-                    onClick={() => setBoxSheetFilter('all')}
+                    onClick={() => setBoxSheetFilter("all")}
                     className={`min-h-[48px] select-none rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
-                      boxSheetFilter === 'all' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                      boxSheetFilter === "all"
+                        ? "bg-[#141416] text-white"
+                        : "text-[#636366]"
                     }`}
                   >
                     ทั้งหมด ({CMP_META.boxes.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setBoxSheetFilter('fav')}
+                    onClick={() => setBoxSheetFilter("fav")}
                     className={`inline-flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition duration-200 ${
-                      boxSheetFilter === 'fav' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+                      boxSheetFilter === "fav"
+                        ? "bg-[#141416] text-white"
+                        : "text-[#636366]"
                     }`}
                   >
                     <Star
                       className={`h-3.5 w-3.5 ${
                         favoriteBoxIds.length > 0
-                          ? 'fill-[#F59E0B] text-[#F59E0B]'
-                          : 'text-current'
+                          ? "fill-[#F59E0B] text-[#F59E0B]"
+                          : "text-current"
                       }`}
                       strokeWidth={2}
                     />
@@ -1616,9 +1873,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
               <div className="scroll-touch flex-1 pb-safe">
                 {filteredBoxes.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#8E8E93]">
-                    {boxSheetFilter === 'fav'
+                    {boxSheetFilter === "fav"
                       ? 'ยังไม่มีรายการโปรด แตะแท็บ "ทั้งหมด" แล้วกดรูปดาวเพื่อปักหมุด'
-                      : 'ไม่พบบรรจุภัณฑ์ที่ค้นหา'}
+                      : "ไม่พบบรรจุภัณฑ์ที่ค้นหา"}
                   </div>
                 ) : (
                   filteredBoxes.map((b, idx) => {
@@ -1626,10 +1883,12 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                     const isFav = favBoxSet.has(b.id);
                     return (
                       <div key={b.id}>
-                        {idx > 0 && <div className="mx-4 border-t border-[#E6E6EA]" />}
+                        {idx > 0 && (
+                          <div className="mx-4 border-t border-[#E6E6EA]" />
+                        )}
                         <div
                           className={`flex min-h-[56px] items-center gap-2 pr-3 pl-5 transition duration-150 ${
-                            active ? 'bg-[#FDECEE]' : 'bg-white'
+                            active ? "bg-[#FDECEE]" : "bg-white"
                           }`}
                         >
                           <button
@@ -1643,7 +1902,9 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             <div className="min-w-0">
                               <div
                                 className={`text-[14px] leading-snug ${
-                                  active ? 'font-bold text-[#A9121B]' : 'font-medium text-[#010101]'
+                                  active
+                                    ? "font-bold text-[#A9121B]"
+                                    : "font-medium text-[#010101]"
                                 }`}
                               >
                                 {b.nameTh}
@@ -1656,7 +1917,10 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                             </div>
                             {active && (
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D31924] text-white">
-                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                <Check
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={2.5}
+                                />
                               </span>
                             )}
                           </button>
@@ -1664,14 +1928,18 @@ export const BatchSetupPanel: React.FC<BatchSetupPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => toggleFavoriteBox(b.id)}
-                            aria-label={isFav ? 'เอาออกจากรายการโปรด' : 'เพิ่มเป็นรายการโปรด'}
+                            aria-label={
+                              isFav
+                                ? "เอาออกจากรายการโปรด"
+                                : "เพิ่มเป็นรายการโปรด"
+                            }
                             className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-[#F1F3F6] transition duration-200 active:scale-[0.95]"
                           >
                             <Star
                               className={`h-5 w-5 ${
                                 isFav
-                                  ? 'fill-[#F59E0B] text-[#F59E0B]'
-                                  : 'text-[#8E8E93]'
+                                  ? "fill-[#F59E0B] text-[#F59E0B]"
+                                  : "text-[#8E8E93]"
                               }`}
                               strokeWidth={2}
                             />

@@ -1,4 +1,5 @@
 export {
+  captureBestVideoFrame,
   captureSharpBurst,
   computeGrayMetrics,
   computeMad,
@@ -9,6 +10,7 @@ export {
 export { captureCanvas, releaseCanvas, type CropRoi } from './ocr/imagePreprocess';
 export {
   clearOcrMemory,
+  isOcrReady,
   playScanSuccessFeedback,
   scanReceiverFromSource,
   scanSenderFromSource,

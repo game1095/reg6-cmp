@@ -172,6 +172,17 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
       hasErr ? 'bg-[#FEF2F2] ring-[1.5px] ring-[#B91C1C]' : 'bg-[#F1F3F6]'
     }`;
 
+  const softTextareaCls = (hasErr: boolean) =>
+    `min-h-[96px] max-h-[220px] w-full resize-none rounded-[20px] px-4 py-3 text-[15px] leading-relaxed text-[#010101] placeholder:text-[#8E8E93] transition duration-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D31924] ${
+      hasErr ? 'bg-[#FEF2F2] ring-[1.5px] ring-[#B91C1C]' : 'bg-[#F1F3F6]'
+    }`;
+
+  const autoResizeTextarea = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(220, Math.max(96, el.scrollHeight))}px`;
+  };
+
   return createPortal(
     <>
       <div
@@ -334,12 +345,17 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                     ที่อยู่ผู้รับ (บ้านเลขที่ / หมู่ / ซอย / ถนน){' '}
                     <span className="text-[#D31924]">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <textarea
+                    ref={autoResizeTextarea}
+                    rows={3}
                     value={item.receiver_address}
-                    onChange={(e) => onUpdate({ ...item, receiver_address: e.target.value })}
-                    placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
-                    className={softInputCls(errorFields.has('receiver_address'))}
+                    onChange={(e) => {
+                      const next = e.target.value.replace(/\r?\n/g, ' ');
+                      onUpdate({ ...item, receiver_address: next });
+                      autoResizeTextarea(e.currentTarget);
+                    }}
+                    placeholder="บ้านเลขที่ หมู่ ซอย ถนน อาคาร ห้อง"
+                    className={softTextareaCls(errorFields.has('receiver_address'))}
                   />
                 </div>
               </div>

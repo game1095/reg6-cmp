@@ -8,7 +8,8 @@ import {
   repairS10Tracking,
 } from '../src/lib/parser/fieldExtractors';
 import { fuseReceiverFrames } from '../src/lib/localOcr';
-import { computeGrayMetrics, computeMad } from '../src/lib/ocr/frameQuality';
+import { computeChangedRatio, computeGrayMetrics, computeMad } from '../src/lib/ocr/frameQuality';
+import { createAutoScanner, sameEnvelope, type ReceiverFields } from '../src/lib/autoScan';
 
 let failed = 0;
 function assert(cond: boolean, label: string, detail?: unknown) {
@@ -299,5 +300,278 @@ function assert(cond: boolean, label: string, detail?: unknown) {
   );
 }
 
+// 8. Fusion rejects mixed Thai+Latin OCR noise in favor of clean Thai frame
+{
+  const noisyFrame = parseThaiLabelText(
+    'คุณพิพัฒน์ นิตโย\n4 ซอยสาทร 13 แยก 6 ถนนสาทรใa\nแขวงยานนาวา เขตสาทร กรุงเทพฯ 10120\nโทร 081-234-5678',
+    '',
+    [],
+    { stripRawText: true },
+  );
+  // Simulate an un-repaired mixed Thai+Latin OCR artifact surviving in street/name
+  noisyFrame.receiver_name = 'คุณพิพัฒน์ นิตโa';
+  noisyFrame.receiver_address = '4 ซอยสาทร 13 ถนนสาทรใx';
+
+  const cleanFrame = parseThaiLabelText(
+    'คุณพิพัฒน์ นิตโย\n4 ซอยสาทร 13 ถนนสาทรใต้\nแขวงยานนาวา เขตสาทร กรุงเทพฯ 10120\nโทร 081-234-5678',
+    '',
+    [],
+    { stripRawText: true },
+  );
+
+  const fused = fuseReceiverFrames([
+    { label: { text: '', bannerText: '', confidence: 92, minCharConf: 0.82, weak: [] }, parsed: noisyFrame },
+    { label: { text: '', bannerText: '', confidence: 88, minCharConf: 0.86, weak: [] }, parsed: cleanFrame },
+  ]);
+
+  assert(
+    fused.parsed.receiver_name === 'คุณพิพัฒน์ นิตโย' &&
+      fused.parsed.receiver_address === '4 ซอยสาทร 13 ถนนสาทรใต้',
+    `Fusion rejects mixed Thai+Latin OCR noise (got name="${fused.parsed.receiver_name}", addr="${fused.parsed.receiver_address}")`,
+    fused.parsed,
+  );
+}
+
+// 9. CTC Double-Decode (สลาทร / ซชอย / เซตสาทร) + Dangling Region Prefix (แร) + Post-Fusion Street Repair
+{
+  const res1 = parseThaiLabelText(
+    'กรุณาส่ง คุณพิพัฒน์ นิตโย\n4 ซอยลาทร 13 แยก 6 ถนนสลาทรใต้ แร\nแขวงยานนาวา เขตสาทร\nกรุงเทพฯ 10120',
+  );
+  assert(
+    res1.receiver_address === '4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้' &&
+      res1.receiver_subdistrict === 'ยานนาวา' &&
+      res1.receiver_district_state === 'สาทร',
+    `CTC double-decode & dangling prefix: 4 ซอยลาทร ... ถนนสลาทรใต้ แร -> "${res1.receiver_address}"`,
+    res1,
+  );
+
+  const res2 = parseThaiLabelText(
+    'กรุณาส่ง คุณพิพัฒน์ นิตโย\n4 ซชอยสาทร 13 แยก 6 ถนนสาทรใต้\nแขวงยานนาวา เซตสาทร\nกรุงเทพฯ 10120',
+  );
+  assert(
+    res2.receiver_address === '4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้' &&
+      res2.receiver_subdistrict === 'ยานนาวา' &&
+      res2.receiver_district_state === 'สาทร',
+    `CTC double-decode keyword & เซตสาทร strip: got "${res2.receiver_address}"`,
+    res2,
+  );
+
+  // Frame A has higher conf on address line but missed region (so street wasn't repaired in Frame A);
+  // Frame B matched exact Master Address (ยานนาวา/สาทร). Post-fusion repair must fix Frame A's street!
+  const frameNoRegion = parseThaiLabelText(
+    'คุณพิพัฒน์ นิตโย\n4 ซอยลาทร 13 แยก 6 ถนนสลาทรใต้',
+    '',
+    [],
+    { stripRawText: true },
+  );
+  const frameWithRegion = parseThaiLabelText(
+    'คุณพิพัฒน์ นิตโย\n4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้\nแขวงยานนาวา เขตสาทร กรุงเทพฯ 10120',
+    '',
+    [],
+    { stripRawText: true },
+  );
+  const fused = fuseReceiverFrames([
+    { label: { text: '', bannerText: '', confidence: 95, minCharConf: 0.88, weak: [] }, parsed: frameNoRegion },
+    { label: { text: '', bannerText: '', confidence: 86, minCharConf: 0.78, weak: [] }, parsed: frameWithRegion },
+  ]);
+  assert(
+    fused.parsed.receiver_address === '4 ซอยสาทร 13 แยก 6 ถนนสาทรใต้' &&
+      fused.parsed.receiver_district_state === 'สาทร',
+    `Post-fusion street repair with winning Master Address: got "${fused.parsed.receiver_address}"`,
+    fused.parsed,
+  );
+}
+
+// 10. White-envelope stroke change detection + sameEnvelope + multi-parcel Continuous Auto-Scan
+{
+  const w = 160, h = 120;
+  const env1 = new Uint8Array(w * h).fill(235);
+  const env2 = new Uint8Array(w * h).fill(235);
+  // 2.5% of pixels have dark text strokes in different lines on white envelopes
+  for (let i = 3000; i < 3480; i++) env1[i] = 155;
+  for (let i = 6000; i < 6480; i++) env2[i] = 155;
+  const mad = computeMad(env1, env2);
+  const changedRatio = computeChangedRatio(env1, env2, 16);
+  assert(
+    mad < 5.0 && changedRatio >= 0.022,
+    `White-envelope swap detected via changedRatio=${changedRatio.toFixed(4)} even when MAD=${mad.toFixed(2)} < 5.0`,
+  );
+
+  const pA: ReceiverFields = {
+    receiver_name: 'คุณสมชาย ใจดี',
+    receiver_telephone: '0811112222',
+    receiver_address: '12 หมู่ 3',
+    receiver_subdistrict: 'ยานนาวา',
+    receiver_district_state: 'สาทร',
+    receiver_province_city: 'กรุงเทพมหานคร',
+    receiver_postalcode: '10120',
+    tracking_number: '',
+  };
+  const pB: ReceiverFields = {
+    ...pA,
+    receiver_name: 'คุณสมหญิง ใจดี',
+    receiver_telephone: '0899998888',
+    receiver_address: '15 หมู่ 3',
+  };
+  assert(!sameEnvelope(pA, pB, true), 'sameEnvelope does NOT merge two different customers in same postal code');
+  assert(sameEnvelope(pA, { ...pA }, true), 'sameEnvelope still catches exact duplicate');
+}
+
+// 11. English & Bilingual Thailand Domestic + Guardrail + FROM/TO Role Split
+{
+  const en1 = parseThaiLabelText(
+    'FROM: ABC Store\n12 Silom Rd, Bang Rak, Bangkok 10500\nTO: Mr. Phiphat Nitayo\n4 Sathorn Soi 13, Yaek 6, South Sathorn Rd.\nYannawa, Sathorn, Bangkok 10120\nTel: +66 (0) 81-234-5678',
+  );
+  assert(
+    en1.receiver_name === 'Mr. Phiphat Nitayo' &&
+      en1.receiver_address === '4 Sathorn Soi 13, Yaek 6, South Sathorn Rd' &&
+      en1.receiver_subdistrict === 'ยานนาวา' &&
+      en1.receiver_district_state === 'สาทร' &&
+      en1.receiver_province_city === 'กรุงเทพมหานคร' &&
+      en1.receiver_postalcode === '10120' &&
+      en1.receiver_telephone === '0812345678',
+    `English domestic Sathorn + FROM/TO split + +66(0) phone (got addr="${en1.receiver_address}", sub="${en1.receiver_subdistrict}")`,
+    en1,
+  );
+
+  const en2 = parseThaiLabelText(
+    'Ship To: Ms. Somying Jaidee\n154/16 Moo 1, Pak Nam Pho\nMueang Nakhon Sawan, Nakhon Sawan 60000\nPhone: +66 89-876-5432\nCOD 450',
+  );
+  assert(
+    en2.receiver_name === 'Ms. Somying Jaidee' &&
+      en2.receiver_address === '154/16 Moo 1' &&
+      en2.receiver_subdistrict === 'ปากน้ำโพ' &&
+      en2.receiver_district_state === 'เมืองนครสวรรค์' &&
+      en2.receiver_province_city === 'นครสวรรค์' &&
+      en2.receiver_postalcode === '60000' &&
+      en2.receiver_telephone === '0898765432' &&
+      en2.isCod &&
+      en2.cod_amount === '450',
+    `English provincial Nakhon Sawan + Mueang peel + COD (got addr="${en2.receiver_address}", sub="${en2.receiver_subdistrict}")`,
+    en2,
+  );
+
+  const enNoSub = parseThaiLabelText(
+    'TO: Sarah Connor\n77 Sathorn Tower, Sathorn\nBangkok 10120\nTel: 081-999-0001',
+  );
+  assert(
+    enNoSub.receiver_name === 'Sarah Connor' &&
+      enNoSub.receiver_subdistrict === '' &&
+      enNoSub.receiver_district_state === 'สาทร' &&
+      enNoSub.receiver_postalcode === '10120' &&
+      enNoSub.addressCandidates.length === 3,
+    `English guardrail: missing subdistrict stays blank + 3 Sathorn candidates (got sub="${enNoSub.receiver_subdistrict}", cands=${enNoSub.addressCandidates.length})`,
+    enNoSub,
+  );
+}
+
+// 12. Real Thailand Post Thermal Label OCR glitches (ผู้รืy / Iroก / แขวงจอมทองเขดจอมทอง / standalone 10150 + COD + S10)
+{
+  const thermal = parseThaiLabelText(
+    'ผู้รืy : Tel. 0899977789\nโทนี่ สตาร์ค (Iroก Man)\nStark Tower Midtown Manhatta\nNew York City USA\nแขวงจอมทองเขดจอมทอง\nกรุงเทพมหานคร\n10150',
+    'หนองแขม กทม 10160\nCOD ฿1,500\nEF026787749TH',
+  );
+  assert(
+    thermal.receiver_name === 'โทนี่ สตาร์ค (Iron Man)' &&
+      thermal.receiver_telephone === '0899977789' &&
+      thermal.receiver_address === 'Stark Tower Midtown Manhatta New York City USA' &&
+      thermal.receiver_subdistrict === 'จอมทอง' &&
+      thermal.receiver_district_state === 'จอมทอง' &&
+      thermal.receiver_province_city === 'กรุงเทพมหานคร' &&
+      thermal.receiver_postalcode === '10150' &&
+      thermal.isCod &&
+      thermal.cod_amount === '1500' &&
+      thermal.tracking_number === 'EF026787749TH',
+    `Thailand Post thermal label: ผู้รืy + Iroก + แขวงจอมทองเขดจอมทอง + 10150 + COD ฿1,500 + S10`,
+    thermal,
+  );
+}
+
+async function runAsyncAutoScanTests() {
+  const mkParcel = (name: string, addr: string, phone: string, zip: string): ReceiverFields => ({
+    receiver_name: name,
+    receiver_telephone: phone,
+    receiver_address: addr,
+    receiver_subdistrict: 'ยานนาวา',
+    receiver_district_state: 'สาทร',
+    receiver_province_city: 'กรุงเทพมหานคร',
+    receiver_postalcode: zip,
+    tracking_number: '',
+  });
+
+  const feed: (ReceiverFields | null)[] = [
+    mkParcel('คุณสมชาย หนึ่ง', '10/1 ซอยสาทร 1', '0811111111', '10120'),
+    mkParcel('คุณสมหญิง สอง', '20/2 ซอยสาทร 2', '0822222222', '10120'),
+    mkParcel('คุณสมหญิง สอง', '20/2 ซอยสาทร 2', '0822222222', '10120'), // duplicate
+    mkParcel('คุณสมศักดิ์ สาม', '30/3 ซอยสาทร 3', '0833333333', '10120'),
+  ];
+
+  const added: (ReceiverFields & { id: string; reviewed: boolean })[] = [];
+  const statuses: string[] = [];
+  let feedIdx = 0;
+  let sceneResetCount = 0;
+  let sceneBlocked = false;
+
+  const scanner = createAutoScanner({
+    seconds: 0.5,
+    itemDelaySeconds: 0.2,
+    startDelaySeconds: 0.25,
+    checkFrame: () => {
+      if (sceneBlocked) {
+        // Simulate gate unlocking after 1 check once duplicate sits
+        sceneBlocked = false;
+        return { ok: false, reason: 'unchanged', hint: 'ซองเดิม' };
+      }
+      return { ok: true, reason: 'ok', hint: '' };
+    },
+    onSceneAccepted: () => {
+      sceneBlocked = true;
+    },
+    onResetScene: () => {
+      sceneBlocked = false;
+      sceneResetCount++;
+    },
+    read: async () => {
+      const next = feed[feedIdx] ?? null;
+      if (feedIdx < feed.length) feedIdx++;
+      return next;
+    },
+    getItems: () => added,
+    onAdd: (p) => {
+      const id = `item-${added.length + 1}`;
+      added.push({ ...p, id, reviewed: false });
+      return id;
+    },
+    onImprove: () => {},
+    onStatus: (st) => {
+      statuses.push(st);
+    },
+  });
+
+  scanner.start();
+  const deadline = Date.now() + 4500;
+  while (added.length < 3 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  scanner.stop();
+
+  const firstPrepIdx = statuses.indexOf('preparing');
+  const firstReadIdx = statuses.indexOf('reading');
+  assert(
+    firstPrepIdx === 0 &&
+      firstReadIdx > firstPrepIdx &&
+      added.length === 3 &&
+      added[0].receiver_name === 'คุณสมชาย หนึ่ง' &&
+      added[1].receiver_name === 'คุณสมหญิง สอง' &&
+      added[2].receiver_name === 'คุณสมศักดิ์ สาม' &&
+      statuses.includes('duplicate') &&
+      sceneResetCount >= 3,
+    `Continuous Auto-Scan runs start prep countdown then reads 3 consecutive parcels without stalling (added=${added.length}, resets=${sceneResetCount})`,
+    { added: added.map((a) => a.receiver_name), statuses, sceneResetCount },
+  );
+}
+
+await runAsyncAutoScanTests();
+
 if (failed > 0) process.exit(1);
-console.log('\nAll parser, fusion, S10 repair, Zip recovery, COD negation, and frame quality tests passed!');
+console.log('\nAll parser, fusion, S10 repair, Zip recovery, COD negation, frame quality, and auto-scan tests passed!');

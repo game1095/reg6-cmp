@@ -9,6 +9,12 @@
  * - Inverted Index Lookup (zip, province, bone(district), bone(subdistrict))
  * - Zip-Confusion Recovery (ลองรหัสไปรษณีย์ต่าง 1 หลักเมื่อพื้นที่ขัดแย้ง โดยไม่เดาตำบลเอง)
  */
+import {
+  EN_PROVINCE_ALIASES,
+  matchEnglishToThaiPlace,
+  thaiToPhoneticKey,
+} from './thaiRomanize';
+
 const TH = 'ก-ฮะ-ฺเ-๎';
 const clean = s => String(s ?? '').normalize('NFC')
   .replace(/[๐-๙]/g, c => c.charCodeAt(0) - 0xE50).replace(/[\u200b-\u200f\ufeff]/g, '')
@@ -109,7 +115,18 @@ export function setMasterAddress(list) {
       if (!r.zips.includes(String(m.postalcode))) r.zips.push(String(m.postalcode));
       continue;
     }
-    r = { t: m.subdistrict, a: m.district, p: m.province, bt: bone(m.subdistrict), ba: bone(m.district), bp: bone(m.province), zips: [String(m.postalcode)] };
+    r = {
+      t: m.subdistrict,
+      a: m.district,
+      p: m.province,
+      bt: bone(m.subdistrict),
+      ba: bone(m.district),
+      bp: bone(m.province),
+      lt: thaiToPhoneticKey(m.subdistrict),
+      la: thaiToPhoneticKey(m.district),
+      lp: thaiToPhoneticKey(m.province),
+      zips: [String(m.postalcode)],
+    };
     seen.set(key, r);
     ROWS.push(r);
     const k = r.a + '|' + r.p;
@@ -159,15 +176,18 @@ function repair(s) {
   s = s.replace(new RegExp('(?<=^|\\s)([ตอจ]) ?,(?=\\s*[' + TH + ']{3})', 'g'), '$1.');
   s = s.replace(new RegExp('(?<=^|[\\s\\d])[คด]\\.' + W, 'g'), 'ต.').replace(new RegExp('(?<=^|\\s)[aAoO]\\.' + W, 'g'), 'อ.')
     .replace(new RegExp('(?<!หมู่ ?|ม\\. ?|ที่ ?|ซอย ?|ซ\\. ?)(?<=\\s)[8๘]\\.(?=\\s*[' + TH + ']{4,}\\s*[1-9]\\d{4}(?!\\d))', 'g'), 'จ.')
-    .replace(/(?<=^|[\s\d])ห[มน][ุู]?่?\s*(?=\d)/g, 'หมู่ ')
-    .replace(/ถน[นมบห](?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
-    .replace(/(?<=^|[\s\d/])[ซชขร][่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
-    .replace(/(?<=\d\s+)[รชขซ]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
-    .replace(/(?<=^|[\s\d/])[รชขซ]อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
+    .replace(/(?<=^|[\s\d])ห[มน][ุู]?[่้]?\s*(?=\d)/g, 'หมู่ ')
+    .replace(/ถน[นมบห]{1,2}(?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
+    .replace(/(?<=^|[\s\d/])[ซชขร]{1,2}[่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+    .replace(/(?<=\d\s+)[รชขซ]{1,2}อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+    .replace(/(?<=^|[\s\d/])[รชขซ]{1,2}อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
     .replace(/(?<=\d\s+)[แเ][ยขบ][กค](?=\s*\d)/g, 'แยก')
     .replace(/(?<=ถนน\s*[ก-ฮะ-๎]{2,})[ใไ][a-zA-Zตดค](?=\s|$)/g, 'ใต้')
     .replace(/(?<=[ก-ฮะ-๎]{2,})ใ[aAdD](?=\s|$)/g, 'ใต้')
-    .replace(/(?<=^|[\s\d])แ[ขซช][วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง');
+    .replace(/(?<=^|[\s\d])แ[ขซชรค]{1,2}[วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง')
+    .replace(/(?<=[ก-ฮะ-๎])เข[ดค](?=\s*[ก-ฮเ-ไ]{2,})/g, ' เขต')
+    .replace(/(?<=^|[\s\n])(?:เ[ขซ][ตด]|เข[ตดค])(?=\s*[ก-ฮเ-ไ]{2,})/g, 'เขต')
+    .replace(/(?<=[A-Za-z]{2})ก(?![ก-๙])/g, 'n');
   const pool = [...s.matchAll(ZIP)].flatMap(m => BYZIP.get(m[1]) || []);
   for (const [f, m, pre] of [['t', 'ต', 'ตำบล|แขวง|ต\\.'], ['a', 'อ', 'อำเภอ|เขต|อ\\.'], ['p', 'จ', 'จังหวัด|จ\\.']])
     for (const n of new Set(pool.map(r => r[f]))) {
@@ -297,6 +317,184 @@ function recoverZipNeighbor(text, origZip, zipHint) {
   return best.res;
 }
 
+// ---- English / Bilingual Thailand Master Address Resolver ----
+const EN_REGION_LABEL_RX = /\b(?:sub[- ]?district|khwaeng|kwaeng|tambon|tambol|district|khet|amphoe|amphur|province|changwat|thailand|postal\s*code|post\s*code|zip\s*code|zip|tel\.?|phone|mobile)\b/gi;
+
+function extractEnglishPhrases(text) {
+  const cleaned = clean(text)
+    .replace(EN_REGION_LABEL_RX, ' , ')
+    .replace(/\b(?:no\.?|moo|soi|yaek|yak|rd\.?|road|st\.?|street|ave\.?|avenue|bldg\.?|building|fl\.?|floor|rm\.?|room|unit|apt\.?|suite|tower|condo|mr\.?|mrs\.?|ms\.?|miss|dr\.?|khun|to|from|attn\.?|ship|deliver)\b/gi, ' , ');
+  const phrases = new Set();
+  const segments = cleaned.split(/[\n,;/|]+/);
+  for (const seg of segments) {
+    const words = (seg.match(/[A-Za-z]+/g) || []).filter(w => w.length >= 2);
+    if (!words.length) continue;
+    // Full segment + 1/2/3-word sliding windows (handles "Yannawa Sathorn Bangkok" without commas)
+    if (words.length <= 4) phrases.add(words.join(' '));
+    for (let i = 0; i < words.length; i++) {
+      for (let len = 1; len <= 3 && i + len <= words.length; len++) {
+        const sub = words.slice(i, i + len).join(' ');
+        if (sub.replace(/\s+/g, '').length >= 3) phrases.add(sub);
+      }
+    }
+  }
+  return [...phrases];
+}
+
+function bestPhraseForPlace(phrases, thaiName, phoneticKey) {
+  let bestScore = 0;
+  let bestPhrase = '';
+  for (const ph of phrases) {
+    const sc = matchEnglishToThaiPlace(ph, thaiName, phoneticKey);
+    if (sc > bestScore || (sc === bestScore && sc > 0 && ph.length > bestPhrase.length)) {
+      bestScore = sc;
+      bestPhrase = ph;
+    }
+  }
+  return { score: bestScore, phrase: bestPhrase };
+}
+
+/**
+ * Resolve Thailand domestic addresses written in English or mixed Thai+English
+ * against CMP Master Address (postalcode-first, never guesses subdistrict).
+ */
+function resolveEnglishAddress(text, zip) {
+  if (!/[A-Za-z]{3,}/.test(text)) return null;
+  const phrases = extractEnglishPhrases(text);
+  if (!phrases.length) return null;
+
+  const isMuangPhrase = ph => /^(?:mueang|muang)\b/i.test(ph);
+
+  const scorePool = (pool, knownZip) => {
+    const scored = [];
+    for (const r of pool) {
+      const sub = bestPhraseForPlace(phrases, r.t, r.lt);
+      let dist = bestPhraseForPlace(phrases, r.a, r.la);
+      if (r.a.startsWith('เมือง') && dist.score < 0.85) {
+        const muangPh = phrases.find(isMuangPhrase);
+        if (muangPh) {
+          const restProv = muangPh.replace(/^(?:mueang|muang)\s*/i, '');
+          const sc = restProv ? matchEnglishToThaiPlace(restProv, r.p, r.lp) : 0.82;
+          if (sc >= 0.78) dist = { score: Math.max(dist.score, sc), phrase: muangPh };
+        }
+      }
+      const prov = bestPhraseForPlace(phrases, r.p, r.lp);
+      scored.push({ r, sub, dist, prov });
+    }
+
+    const subMin = knownZip ? 0.78 : 0.84;
+    const distMin = knownZip ? 0.76 : 0.82;
+    const provMin = 0.82;
+
+    const strongSubs = scored
+      .filter(x => x.sub.score >= subMin)
+      .sort((a, b) => {
+        const totalA =
+          a.sub.score * 2 +
+          Math.min(0.45, a.sub.phrase.length * 0.025) +
+          (a.dist.score >= distMin ? a.dist.score * 1.4 : 0) +
+          (a.prov.score >= provMin ? a.prov.score * 0.5 : 0);
+        const totalB =
+          b.sub.score * 2 +
+          Math.min(0.45, b.sub.phrase.length * 0.025) +
+          (b.dist.score >= distMin ? b.dist.score * 1.4 : 0) +
+          (b.prov.score >= provMin ? b.prov.score * 0.5 : 0);
+        return totalB - totalA;
+      });
+
+    if (strongSubs.length > 0) {
+      const top = strongSubs[0];
+      const second = strongSubs.find(x => x.r.t !== top.r.t || x.r.a !== top.r.a);
+      const longerSpecificPhrase =
+        second &&
+        top.sub.phrase.length > second.sub.phrase.length + 2 &&
+        top.sub.phrase.toLowerCase().includes(second.sub.phrase.toLowerCase());
+      const clearWin =
+        !second ||
+        top.sub.score - second.sub.score >= 0.08 ||
+        (top.dist.score >= distMin && second.dist.score < distMin) ||
+        Boolean(longerSpecificPhrase);
+      if (clearWin && (knownZip || top.dist.score >= distMin || top.prov.score >= provMin)) {
+        const matched = [top.sub.phrase, top.dist.score >= distMin ? top.dist.phrase : '', top.prov.score >= provMin ? top.prov.phrase : ''].filter(Boolean);
+        return {
+          row: top.r,
+          zip: knownZip || top.r.zips[0],
+          warn: [],
+          candidates: [],
+          given: knownZip || '',
+          enMatchedPhrases: matched,
+        };
+      }
+    }
+
+    if (knownZip) {
+      const uniqProv = [...new Set(pool.map(r => r.p))];
+      const matchedDist = scored
+        .filter(x => x.dist.score >= distMin)
+        .sort((a, b) => b.dist.score - a.dist.score)[0];
+      const matchedProv = scored
+        .filter(x => x.prov.score >= provMin)
+        .sort((a, b) => b.prov.score - a.prov.score)[0];
+
+      // Single-subdistrict zip with matching district/province
+      if (pool.length === 1 && (matchedDist || matchedProv)) {
+        return {
+          row: pool[0],
+          zip: knownZip,
+          warn: ['ไม่พบชื่อตำบลบนซอง แต่รหัส ' + knownZip + ' มีตำบลเดียว'],
+          candidates: [],
+          given: knownZip,
+          enMatchedPhrases: [matchedDist?.dist.phrase, matchedProv?.prov.phrase].filter(Boolean),
+        };
+      }
+
+      // No subdistrict written: return partial district/province + exact candidates (NEVER guess subdistrict)
+      const distName = matchedDist?.r.a || ([...new Set(pool.map(r => r.a))].length === 1 ? pool[0].a : '');
+      const candRows = distName ? pool.filter(r => r.a === distName) : pool;
+      return {
+        row: null,
+        zip: '',
+        warn: [],
+        candidates: candRows,
+        partial: uniqProv.length === 1 ? { a: distName, p: uniqProv[0] } : undefined,
+        given: knownZip,
+        enMatchedPhrases: [matchedDist?.dist.phrase, matchedProv?.prov.phrase].filter(Boolean),
+      };
+    }
+
+    return null;
+  };
+
+  if (zip && BYZIP.has(zip)) {
+    return scorePool(BYZIP.get(zip), zip);
+  }
+
+  // No Thai zip: try matching an English province first (e.g. "Yannawa, Sathorn, Bangkok")
+  let matchedProvName = '';
+  for (const ph of phrases) {
+    const compact = ph.toLowerCase().replace(/[^a-z]/g, '');
+    if (EN_PROVINCE_ALIASES[compact]) {
+      matchedProvName = EN_PROVINCE_ALIASES[compact];
+      break;
+    }
+  }
+  if (!matchedProvName) {
+    let bestP = { name: '', score: 0 };
+    for (const pName of PROVINCE_LIST) {
+      const sample = BYPROV.get(pName)?.[0];
+      if (!sample) continue;
+      const hit = bestPhraseForPlace(phrases, pName, sample.lp);
+      if (hit.score > bestP.score) bestP = { name: pName, score: hit.score };
+    }
+    if (bestP.score >= 0.86) matchedProvName = bestP.name;
+  }
+
+  if (matchedProvName && BYPROV.has(matchedProvName)) {
+    return scorePool(BYPROV.get(matchedProvName), '');
+  }
+  return null;
+}
+
 /** คืน {row, zip, warn[], candidates[]} โดย row = null ถ้ายังชี้ตำบลเดียวไม่ได้ */
 function resolve(text, zipHints) {
   const zips = [...mark(text).matchAll(ZIP)].map(m => m[1]), known = zips.filter(z => BYZIP.has(z)), zip = known.at(-1);
@@ -308,10 +506,22 @@ function resolve(text, zipHints) {
       if (recovered) return recovered;
     }
     const r = byName(text);
+    if (!r.row) {
+      const enRes = resolveEnglishAddress(text, '');
+      if (enRes && enRes.row) {
+        if (zips.length) enRes.warn.push('รหัส ' + zips.at(-1) + ' ไม่มีในบัญชี CMP อาจอ่านตัวเลขผิด');
+        return enRes;
+      }
+    }
     if (zips.length) r.warn.push('รหัส ' + zips.at(-1) + ' ไม่มีในบัญชี CMP อาจอ่านตัวเลขผิด');
     return r;
   }
   const z = byZip(text, zip);
+  // หากอ่านซองภาษาอังกฤษ/สองภาษาแล้วรอบไทยยังหาตำบลไม่เจอ ลองจับคู่ Master Address จากชื่อภาษาอังกฤษในรหัสไปรษณีย์นี้
+  if (!z.row && /[A-Za-z]{3,}/.test(text)) {
+    const enRes = resolveEnglishAddress(text, zip);
+    if (enRes) return enRes;
+  }
   // ชื่อตำบล อำเภอ จังหวัดเขียนตรงบัญชีครบทั้งสาม แต่ไม่ตรงกับรหัส แปลว่าอ่านตัวเลขรหัสผิด
   if (!z.row || z.warn.length) {
     const n = run(text, false), b = n.top;
@@ -456,21 +666,50 @@ const STREET_CONF_PAIR = new Set([
   'กภ', 'ภก', 'ถภ', 'ภถ', 'ทห', 'หท', 'รซ', 'ซร', 'ผพ', 'พผ',
 ]);
 
-function isOneConfusedThaiDiff(a, b) {
-  if (a.length !== b.length || a.length < 4) return false;
-  let diffs = 0;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] === b[i]) continue;
-    diffs++;
-    if (diffs > 1 || !STREET_CONF_PAIR.has(a[i] + b[i])) return false;
+const TH_COMBINING = /[ัิ-ฺ็-๎]/;
+
+function isConfusedStreetMatch(a, b) {
+  if (b.length < 4) return false;
+  // 1) Same length: 1 confused Thai consonant substitution (e.g. ลาทร -> สาทร)
+  if (a.length === b.length) {
+    let diffs = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      diffs++;
+      if (diffs > 1 || !STREET_CONF_PAIR.has(a[i] + b[i])) return false;
+    }
+    return diffs === 1;
   }
-  return diffs === 1;
+  // 2) CTC double-decode extra char (e.g. สลาทร -> สาทร, ลสาทร -> สาทร, ส่าทร -> สาทร)
+  if (a.length === b.length + 1) {
+    for (let i = 0; i < a.length; i++) {
+      if (a.slice(0, i) + a.slice(i + 1) !== b) continue;
+      const ch = a[i];
+      if (TH_COMBINING.test(ch)) return true;
+      const prev = a[i - 1] || '';
+      const next = a[i + 1] || '';
+      if (ch === prev || ch === next) return true;
+      if ((prev && STREET_CONF_PAIR.has(prev + ch)) || (next && STREET_CONF_PAIR.has(ch + next))) {
+        return true;
+      }
+    }
+  }
+  // 3) Same consonant skeleton with 1 missing combining mark (e.g. missing tone mark)
+  if (a.length === b.length - 1 && bone(a) === bone(b)) {
+    return true;
+  }
+  return false;
 }
 
-function repairStreetWithRegion(address, res) {
-  const r = res.row || res.partial;
-  if (!r || !address) return address;
-  const refs = [...new Set([r.a, r.t, r.p].filter(n => n && n.length >= 4 && !n.startsWith('เมือง')))];
+export function repairAddressWithRegion(address, region) {
+  if (!address || !region) return address || '';
+  const refs = [
+    ...new Set(
+      [region.district, region.subdistrict, region.province].filter(
+        n => n && n.length >= 4 && !n.startsWith('เมือง'),
+      ),
+    ),
+  ];
   if (!refs.length) return address;
   const suffixes = ['ใต้', 'เหนือ', 'ตะวันออก', 'ตะวันตก', 'ตัดใหม่', 'นอก', 'ใน', ''];
   return address.replace(/(ถนน|ถ\.|ซอย|ซ\.)(\s*)([ก-ฮะ-๎]{4,})/g, (m, kw, sp, tok) => {
@@ -479,13 +718,19 @@ function repairStreetWithRegion(address, res) {
       for (const suf of suffixes) {
         if (suf && !tok.endsWith(suf)) continue;
         const base = suf ? tok.slice(0, -suf.length) : tok;
-        if (isOneConfusedThaiDiff(base, ref)) {
+        if (isConfusedStreetMatch(base, ref)) {
           return kw + sp + ref + suf;
         }
       }
     }
     return m;
   });
+}
+
+function repairStreetWithRegion(address, res) {
+  const r = res.row || res.partial;
+  if (!r || !address) return address;
+  return repairAddressWithRegion(address, { subdistrict: r.t, district: r.a, province: r.p });
 }
 
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -495,18 +740,63 @@ function stripRegion(s, res) {
   const r = res.row || res.partial || {};
   const alias = r.p === 'กรุงเทพมหานคร' ? ['กรุงเทพฯ', 'กรุงเทพ', 'กทม.', 'กทม'] : r.p === 'พระนครศรีอยุธยา' ? ['อยุธยา'] : r.p === 'นครราชสีมา' ? ['โคราช'] : [];
   const muang = r.a && r.a.startsWith('เมือง') ? ['เมือง ' + r.p, 'เมือง'] : [];
-  cut('ตำบล|แขวง|(?<!อบ)ต\\.?', [r.t, tk('¹')]); cut('อำเภอ|เขต|อ\\.?', [r.a, ...muang, tk('²')]); cut('จังหวัด|(?<!บ)จ\\.?', [r.p, ...alias, tk('³')]);
+  cut('ตำบล|แขวง|แ[ขซชรค]{1,2}[วร]?ง?|แร|(?<!อบ)ต\\.?', [r.t, tk('¹')]);
+  cut('อำเภอ|เขต|เ[ขซ][ตด]|เข[ตดค]|อ\\.?', [r.a, ...muang, tk('²')]);
+  cut('จังหวัด|(?<!บ)จ\\.?', [r.p, ...alias, tk('³')]);
   for (const n of [r.a, ...muang, r.p, ...alias, r.t]) if (n) s = s.replace(new RegExp('(?<![' + TH + '.])' + esc(n) + '(?![' + TH + '])\\s*$'), ' ').replace(/[\s,]+$/, '');
   const w = s.trim().split(/\s+/), z = w.at(-1);
   if (w.length > 1 && z.length > 4 && [r.p, r.a].some(n => n && sim(z, n) >= .75)) s = w.slice(0, -1).join(' ');
+  // ลบเศษคำนำหน้าพื้นที่ที่ OCR อ่านขาดตอนท้ายที่อยู่หลังตัดชื่อแขวง/ตำบล/เขตออกแล้ว (เช่น "แร", "แขว", "เซต")
+  if (r.t || r.a || r.p) {
+    s = s.replace(/(?:^|\s)(?:แขวง|แขว|แขร|แข|แรวง|แร|ตำบล|ตำ|เขต|เข|เซต|อำเภอ|อำ|จังหวัด|จัง|ต\.?|อ\.?|จ\.?)\s*$/g, ' ');
+  }
+  // ลอกชื่อพื้นที่ภาษาอังกฤษจากด้านท้ายออกทีละชั้น (กันไม่ให้ไปตัดชื่อถนน/ซอยด้านหน้า เช่น "Sathorn Soi 13" ยังอยู่ครบ)
+  if (res.enMatchedPhrases?.length || (r.p && /[A-Za-z]/.test(s))) {
+    const enKws = '(?:sub[- ]?district|khwaeng|kwaeng|tambon|tambol|district|khet|amphoe|amphur|province|changwat)';
+    const peelTerms = [
+      'thailand',
+      'bangkok',
+      'bkk',
+      ...(r.a?.startsWith('เมือง') ? ['mueang', 'muang'] : []),
+      ...(res.enMatchedPhrases || []),
+    ]
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length);
+
+    let changed = true;
+    let guard = 0;
+    while (changed && guard++ < 8) {
+      changed = false;
+      const before = s;
+      s = s.replace(/[\s,;/.-]+$/, '');
+      // Strip trailing standalone country/region keywords
+      s = s.replace(new RegExp('(?:^|[\\s,;/])(?:thailand|th|' + enKws + ')\\s*$', 'i'), ' ');
+      for (const term of peelTerms) {
+        const rx = new RegExp(
+          '(?:^|[\\s,;/])(?:' + enKws + '\\s+)?' + esc(term) + '(?:\\s+' + enKws + ')?\\s*$',
+          'i',
+        );
+        if (rx.test(s)) {
+          s = s.replace(rx, ' ');
+        }
+      }
+      s = s.replace(/[\s,;/]+$/, '');
+      if (s !== before) changed = true;
+    }
+  }
   return s;
 }
-const LABEL = /^(?:กรุณาส่ง|กรุณานำส่ง|ผู้รับ|ผู้ส่ง|นามผู้รับ|นามผู้ส่ง|ชื่อ-?(?:นาม)?สกุล|ชื่อ|ที่อยู่|จาก|ถึง|เรียน|ส่งถึง|to\b|from\b)\s*[:：]?\s*/i;
-const START = /(?:บ้านเลขที่|เลขที่|หมู่ที่|หมู่บ้าน|หมู่|ม\.\s*\d|ซอย|ซ\.|ถนน|ถ\.|อาคาร|(?<![\dA-Za-z])\d+(?:[/-]\d+)*(?:\s|$|[ก-ฮ]))/;
+const LABEL = /^(?:กรุณาส่ง|กรุณานำส่ง|ผู้[รล]?[ัิีึืุู]?[บปyYvV](?=\s*[:：]|$|\s+(?:tel|โทร|คุณ|นาย|นาง|น\.ส\.))|ผู้รับ|ผู้ส่ง|นามผู้รับ|นามผู้ส่ง|ชื่อ-?(?:นาม)?สกุล|ชื่อ|ที่อยู่|จาก|ถึง|เรียน|ส่งถึง|(?:ship|deliver)\s*to\b|recipient\b|consignee\b|attn\.?\b|attention\b|sender\b|ship\s*from\b|return\s*to\b|name\b|address\b|to\b|from\b)\s*[:：]?\s*/i;
+const START = /(?:บ้านเลขที่|เลขที่|หมู่ที่|หมู่บ้าน|หมู่|ม\.\s*\d|ซอย|ซ\.|ถนน|ถ\.|อาคาร|\b(?:no\.?\s*\d|moo\s*\d|soi\s*\d|bldg\.?|building|room\s*\d|rm\.?\s*\d|unit\s*\d|fl\.?\s*\d|floor\s*\d|apt\.?\s*\d|suite\s*\d|house\s*no\.?)\b|(?<![\dA-Za-z])\d+(?:[/-]\d+)*(?:\s|$|[ก-ฮA-Za-z]))/i;
 
 /** ข้อความรวมช่องเดียวของคนหนึ่งคน -> {name, tel, address, res} */
 function person(raw, zipHints) {
-  let s = repair(clean(raw).replace(/^"|"$/g, '').replace(/\((0\d{1,2})\)[ -]*(?=\d)/g, '$1-'));
+  let s = repair(
+    clean(raw)
+      .replace(/^"|"$/g, '')
+      .replace(/\+66\s*\(0\)\s*/g, '+66 ')
+      .replace(/\((0\d{1,2})\)[ -]*(?=\d)/g, '$1-'),
+  );
   let tel = phones(s)[0] || '', telWarn = '';
   if (!tel) {
     const odd = [...s.matchAll(ANYTEL)].map(m => m[0].replace(/\D/g, ''))[0];
@@ -519,7 +809,7 @@ function person(raw, zipHints) {
   s = s.replace(PHONE, '☎').replace(LONE, ' ').replace(/☎/g, ' ');
   const res = resolve(s, zipHints);
   const z = res.given; if (z) { const i = s.lastIndexOf(z); if (i >= 0) s = s.slice(0, i) + ' ' + s.slice(i + 5); }
-  s = s.replace(/รหัสไปรษณีย์\s*:?/g, ' ');
+  s = s.replace(/รหัสไปรษณีย์\s*:?/g, ' ').replace(/\b(?:postal\s*code|post\s*code|zip\s*code|zip)\s*[:：]?/gi, ' ');
   const lines = s.split('\n').map(l => l.replace(LABEL, '').replace(LABEL, '').replace(/^[\s,;:]+|[\s,;:]+$/g, '')).filter(Boolean);
   let name = '', rest = '';
   const first = lines[0] || '', at = first.search(START);
@@ -527,7 +817,7 @@ function person(raw, zipHints) {
     if (at > 0 && /[\s,]/.test(first[at - 1])) { name = first.slice(0, at); rest = [first.slice(at), ...lines.slice(1)].join(' '); }
     else { name = first; rest = lines.slice(1).join(' '); }
   } else {
-    const one = lines.join(' '), i = one.search(START), j = one.search(/ตำบล|แขวง|(?<!อบ)ต\.|อำเภอ|เขต|อ\./);
+    const one = lines.join(' '), i = one.search(START), j = one.search(/ตำบล|แขวง|(?<!อบ)ต\.|อำเภอ|เขต|อ\.|\b(?:sub[- ]?district|district|province|bangkok|thailand)\b/i);
     const k = i > 0 ? i : j > 0 ? j : -1;
     if (k > 0) { name = one.slice(0, k); rest = one.slice(k); } else rest = one;
   }

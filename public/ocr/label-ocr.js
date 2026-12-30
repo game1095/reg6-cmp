@@ -345,13 +345,15 @@ function ocrCore() {
 
 self.Layout = (() => {
   const TH = /[ก-๙]/;
-  const PLACE = /ตำบล|แขวง|อำเภอ|เขต|จังหวัด|(?:^|[\s\d])[ตอจ]\.|กรุงเทพ|กทม/;
-  const STREET = /ถนน|ถ\.|ซอย|ซ\.|หมู่|ม\.\s*\d|เลขที่|อาคาร|\d+\/\d+|ตู้\s*ปณ|สำนักงาน|โรงเรียน|ที่ทำการ|เทศบาล|องค์การ/;
-  const WHO = /^(?:กรุณา(?:นำ)?ส่ง|ผู้รับ|เรียน|ถึง|นาย|นาง|น\.ส\.|นส\.|ด\.[ชญ]\.|คุณ|บริษัท|บจก|หจก|ห้างหุ้นส่วน|ร\.ต|พ\.ต|ส\.ต|จ\.ส|ว่าที่|ดร\.|นพ\.|พญ\.|ผู้อำนวยการ|ผู้ว่า|นายก|หัวหน้า|ปลัด|to\b|attn)/i;
-  const SENDER_START = /^\s*(?:นาม)?(?:ผู้ส่ง|จาก|ฝากส่งโดย|from\b)/i;
-  const RECEIVER_START = /^\s*(?:นาม)?(?:ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|to\s*[:：])/i;
-  const RECEIVER_MARK = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|\bto\s*[:：]/i;
+  const EN_PLACE = /\b(?:bangkok|bkk|thailand|sub[- ]?district|district|province|amphoe|amphur|tambon|tambol|khwaeng|khet|changwat|chiang\s*mai|phuket|chon\s*buri|nonthaburi|samut\s*prakan|pathum\s*thani|pattaya|hat\s*yai|khon\s*kaen|nakhon|udon\s*thani|ubon|rayong|ayutthaya|songkhla|surat\s*thani|krabi|hua\s*hin|saraburi|lopburi|korat|phitsanulok|lampang|chiang\s*rai|kanchanaburi|ratchaburi|phetchaburi|suphan\s*buri|chachoengsao|samut\s*sakhon|prachuap|trang|buriram|surin|sisaket|roi\s*et|kalasin|sakon|loei|nan|phrae|phayao|lamphun|tak|sukhothai|uttaradit|phetchabun|phichit|kamphaeng|uthai|chainat|sing\s*buri|ang\s*thong|prachin|sa\s*kaeo|chanthaburi|trat|ranong|phang\s*nga|phatthalung|satun|pattani|yala|narathiwat|chumphon|mukdahan|yasothon|amnat|nong\s*khai|bueng\s*kan|chaiyaphum|mae\s*hong|sathorn|sathon|yannawa|silom|sukhumvit|chatuchak|pathum\s*wan|watthana|wattana|bang\s*rak|khlong\s*toei|klong\s*toey|usa|united\s+states|united\s+kingdom|singapore|malaysia|japan|australia|canada|germany|france|korea|taiwan|hong\s*kong|vietnam|indonesia|philippines)\b/i;
+  const PLACE = new RegExp('ตำบล|แขวง|อำเภอ|เขต|จังหวัด|(?:^|[\\s\\d])[ตอจ]\\.|กรุงเทพ|กทม|' + EN_PLACE.source, 'i');
+  const STREET = /ถนน|ถ\.|ซอย|ซ\.|หมู่|ม\.\s*\d|เลขที่|อาคาร|\d+\/\d+|ตู้\s*ปณ|สำนักงาน|โรงเรียน|ที่ทำการ|เทศบาล|องค์การ|\b(?:no\.?|moo|m\.|soi|yaek|yak|rd\.?|road|st\.?|street|ave\.?|avenue|blvd\.?|lane|alley|bldg\.?|building|fl\.?|floor|rm\.?|room|unit|apt\.?|suite|tower|condo|village|moobaan|house)\b/i;
+  const WHO = /^(?:กรุณา(?:นำ)?ส่ง|ผู้รับ|เรียน|ถึง|นาย|นาง|น\.ส\.|นส\.|ด\.[ชญ]\.|คุณ|บริษัท|บจก|หจก|ห้างหุ้นส่วน|ร\.ต|พ\.ต|ส\.ต|จ\.ส|ว่าที่|ดร\.|นพ\.|พญ\.|ผู้อำนวยการ|ผู้ว่า|นายก|หัวหน้า|ปลัด|(?:ship|deliver)\s*to\b|recipient\b|consignee\b|to\b|attn\.?\b|attention\b|mr\.?\b|mrs\.?\b|ms\.?\b|miss\b|dr\.?\b|khun\b|company\b)/i;
+  const SENDER_START = /^\s*(?:นาม)?(?:ผู้ส่ง|จาก|ฝากส่งโดย|(?:ship\s*)?from\b|sender\b|return\s*to\b)/i;
+  const RECEIVER_START = /^\s*(?:นาม)?(?:ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|(?:ship|deliver)\s*to\b|recipient\b|consignee\b|to\s*[:：])/i;
+  const RECEIVER_MARK = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง|ส่งถึง|\b(?:ship|deliver)\s*to\b|\brecipient\b|\bconsignee\b|\bto\s*[:：]/i;
   const ZIP = /(?<!\d)[1-9]\d{4}(?!\d)/;
+  const PHONE_LINE = /(?:\+?66|0)[\s.-]?\d(?:[\s.-]?\d){7,9}/;
   const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 
   const WORDS = 'กรุงเทพมหานคร มหาวิทยาลัย โรงพยาบาล ที่ทำการปกครอง สำนักงาน ไปรษณีย์ พหลโยธิน โรงเรียน เทศบาล จังหวัด หมู่บ้าน องค์การบริหาร สหกรณ์ อำเภอ ตำบล'.split(' ');
@@ -405,17 +407,26 @@ self.Layout = (() => {
       s = s.replace(/(^|\s)\d(?=[ก-ฮเ-ไ])/, '$1');
     }
     return s
-      .replace(/ถน[นมบห](?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
-      .replace(/(?<=^|[\s\d/])[ซชขร][่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
-      .replace(/(?<=\d\s+)[รชขซ]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
-      .replace(/(?<=^|[\s\d/])[รชขซ]อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
+      .replace(/^ผู้[รล]?[ัิีึืุู]?[บปyYvV](?=\s*[:：]|\s+(?:tel|โทร|คุณ|นาย|นาง|น\.ส\.))/i, 'ผู้รับ')
+      .replace(/ถน[นมบห]{1,2}(?=\s*[ก-ฮเแโใไ])/g, 'ถนน')
+      .replace(/(?<=^|[\s\d/])[ซชขร]{1,2}[่้]อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+      .replace(/(?<=\d\s+)[รชขซ]{1,2}อย(?=\s*[ก-ฮเ-ไ\d])/g, 'ซอย')
+      .replace(/(?<=^|[\s\d/])[รชขซ]{1,2}อย(?=[ก-ฮเ-ไ]{2,}\s*\d)/g, 'ซอย')
       .replace(/(?<=\d\s+)[แเ][ยขบ][กค](?=\s*\d)/g, 'แยก')
       .replace(/(?<=ถนน\s*[ก-ฮะ-๎]{2,})[ใไ][a-zA-Zตดค](?=\s|$)/g, 'ใต้')
       .replace(/(?<=[ก-ฮะ-๎]{2,})ใ[aAdD](?=\s|$)/g, 'ใต้')
-      .replace(/(?<=^|[\s\d])แ[ขซช][วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง')
+      .replace(/(?<=^|[\s\d])ห[มน][ุู]?[่้]?\s*(?=\d)/g, 'หมู่ ')
+      .replace(/(?<=^|\s)บ[้่]?านเล[ขฃช]ที[่้]?/g, 'บ้านเลขที่')
+      .replace(/(?<=^|[\s\d])แ[ขซชรค]{1,2}[วร]ง(?=\s*[ก-ฮเ-ไ])/g, 'แขวง')
+      .replace(/(?<=[ก-ฮะ-๎])เข[ดค](?=\s*[ก-ฮเ-ไ]{2,})/g, ' เขต')
+      .replace(/(?<=^|[\s\n])(?:เ[ขซ][ตด]|เข[ตดค])(?=\s*[ก-ฮเ-ไ]{2,})/g, 'เขต')
+      .replace(/(?<=[A-Za-z]{2})ก(?![ก-๙])/g, 'n')
       .replace(/^[มบ]าย(?!อ(?:\s|$))(?=[ก-ฮเแโใไ])/, 'นาย')
       .replace(/เ[ขซชร][ดตค](?=\s*\d)/g, 'เขต')
-      .replace(/(ไปรษณีย์\s*)เ[ก-ฮ]{1,3}(?=\s*\d)/g, '$1เขต');
+      .replace(/(ไปรษณีย์\s*)เ[ก-ฮ]{1,3}(?=\s*\d)/g, '$1เขต')
+      .replace(/\bTe[1Il]\s*([:：.]?)\s*(?=[+\d])/gi, 'Tel$1 ')
+      .replace(/\bBangk[0o]k\b/gi, 'Bangkok')
+      .replace(/\bThailan[d0]\b/gi, 'Thailand');
   }
 
   /** lines จาก OCR -> [{text, conf, minCharConf, score}] เรียงบล็อกที่น่าจะเป็นผู้รับก่อน */
@@ -454,14 +465,21 @@ self.Layout = (() => {
       r.minCharConf = Math.min(...r.p.map(l => (typeof l.minCharConf === 'number' ? l.minCharConf : l.conf)));
     }
 
-    const good = rows.filter(
-      r =>
-        inter ||
-        TH.test(r.text) ||
-        (ZIP.test(r.text) && r.text.length < 9) ||
-        /0\d[\d -]{7,}/.test(r.text) ||
-        /^[A-Za-z][A-Za-z .,'()-]{5,}$/.test(r.text),
-    );
+    const good = rows.filter(r => {
+      if (inter || TH.test(r.text) || ZIP.test(r.text) || PHONE_LINE.test(r.text)) return true;
+      if (!/[A-Za-z]{2,}/.test(r.text)) return false;
+      // Accept multi-word English lines, TitleCase place/name words, or known English address/role keywords
+      // while still rejecting all-caps single-token SKU/barcode/logo noise like "AALAOTBUOE".
+      return (
+        /\s/.test(r.text) ||
+        PLACE.test(r.text) ||
+        STREET.test(r.text) ||
+        WHO.test(r.text) ||
+        SENDER_START.test(r.text) ||
+        RECEIVER_START.test(r.text) ||
+        /^[A-Za-z][a-z]{2,}[.,]?$/.test(r.text)
+      );
+    });
 
     const out = [];
     for (const r of good.sort((x, y) => x.v - y.v)) {
@@ -492,9 +510,11 @@ self.Layout = (() => {
           (ZIP.test(t) ? 3 : 0) +
           (PLACE.test(t) ? 3 : 0) +
           (STREET.test(t) ? 1 : 0) +
+          (PHONE_LINE.test(t) ? 1 : 0) +
           (b.some(r => WHO.test(r.text)) ? 2 : 0) +
-          (b.length > 1 ? 1 : 0);
-        if (inter) score = b.length > 1 ? b.length + (/\d/.test(t) ? 2 : 0) : 0;
+          (b.length > 1 ? 1 : 0) +
+          (b.length >= 3 ? 1 : 0);
+        if (inter) score = b.length > 1 ? b.length + (/\d/.test(t) ? 2 : 0) + (PLACE.test(t) ? 1 : 0) : 0;
         const allLines = b.flatMap(r => r.p);
         const minCharConf = Math.min(...b.map(r => r.minCharConf ?? r.conf));
         return {
@@ -503,7 +523,7 @@ self.Layout = (() => {
           minCharConf,
           weak: b.filter(r => r.conf < 0.88).map(r => r.text),
           score,
-          from: /^\s*(?:นาม)?(?:ผู้ส่ง|จาก)/.test(t),
+          from: SENDER_START.test(t),
           hasReceiverMark: RECEIVER_MARK.test(t),
           x: (b[0].x0 + b[0].x1) / 2,
           y: b[0].v,
@@ -513,14 +533,28 @@ self.Layout = (() => {
             w: Math.max(...allLines.map(l => l.w)) * 0.75 + 40,
             h: (Math.max(...allLines.map(l => l.cy)) - Math.min(...allLines.map(l => l.cy))) * 0.8 + 60,
           },
+          rect: {
+            x0: Math.min(...allLines.map(l => l.cx - l.w / 2)),
+            y0: Math.min(...allLines.map(l => l.cy - l.h / 2)),
+            x1: Math.max(...allLines.map(l => l.cx + l.w / 2)),
+            y1: Math.max(...allLines.map(l => l.cy + l.h / 2)),
+          },
         };
       })
       .filter(b => b.score >= (inter ? 4 : 5));
   }
 
-  /** {receiver, sender} ผู้ส่งมักอยู่บนซ้าย ผู้รับอยู่ล่างขวา หรือมีคำบ่งชี้ผู้รับชัดเจน */
+  /** {receiver, sender} ผู้ส่งมักอยู่บนซ้าย ผู้รับอยู่ล่างขวา หรือมีคำบ่งชี้ผู้รับชัดเจน (รองรับทั้งไทย/อังกฤษ/ต่างประเทศ) */
   function pick(o, inter) {
-    const b = blocks(o, inter);
+    let b = blocks(o, inter);
+    if (!b.length && !inter) {
+      // Fallback for international English labels without 5-digit Thai postal codes (e.g. UK/SG/JP).
+      // Guard strictly against upside-down Thai gibberish so 90°/180°/270° rotation still runs!
+      const enHighConf = o.lines.filter(l => l.conf >= 0.78 && /[A-Za-z]{3,}\s+[A-Za-z]{2,}/.test(l.text));
+      if (enHighConf.length >= 2) {
+        b = blocks(o, true).filter(x => x.conf >= 0.78 && x.score >= 5);
+      }
+    }
     if (!b.length) return null;
     const to = b.filter(x => !x.from || x.hasReceiverMark);
     if (!to.length) return null;
@@ -532,7 +566,7 @@ self.Layout = (() => {
     const receiver = to[0];
     const sender =
       b.find(x => x.from && x !== receiver) ||
-      to.slice(1).find(x => /[1-9]\d{4}/.test(x.text)) ||
+      to.slice(1).find(x => /[1-9]\d{4}/.test(x.text) || x.score >= 5) ||
       null;
     return { receiver, sender };
   }
@@ -542,7 +576,7 @@ self.Layout = (() => {
 
 self.LabelOcr = (() => {
   const base = new URL('.', document.currentScript?.src || location.href).href;
-  const MODEL_CACHE_NAME = 'cmp-ocr-models-v4';
+  const MODEL_CACHE_NAME = 'cmp-ocr-models-v8';
   const MODEL_ALLOWLIST = ['label-ocr.js', 'ocr-engine.js', 'ocr-det.js', 'ocr-rec.js'];
 
   let worker, starting, seq = 0, chain = Promise.resolve();

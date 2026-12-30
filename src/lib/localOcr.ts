@@ -19,6 +19,7 @@ import {
   type ParsedSenderFields,
   type ZipOcrHint,
 } from './thaiParser';
+import { repairAddressWithRegion } from './thaiAddress';
 
 export type Who = 'receiver' | 'sender';
 export type Progress = (message: string, ratio: number) => void;
@@ -36,6 +37,10 @@ export interface LabelText {
   weak: string[];
   /** เบาะแสระดับตัวอักษรสำหรับ Zip-Neighbor & S10 Repair (ชั่วคราวใน RAM เท่านั้น) */
   hints?: OcrFieldHints;
+  /** พิกัดจริงของบล็อกจ่าหน้าในภาพต้นฉบับ (ใช้สำหรับ Auto-Zoom Block Crop) */
+  rect?: { x0: number; y0: number; x1: number; y1: number };
+  /** ระบุว่าผลนี้มาจากรอบ Auto-Zoom ความหนาแน่นพิกเซลสูง */
+  isZoomed?: boolean;
 }
 
 export interface OcrLine {
@@ -65,6 +70,7 @@ interface OcrBlock {
   weak: string[];
   score: number;
   box?: { x: number; y: number; w: number; h: number };
+  rect?: { x0: number; y0: number; x1: number; y1: number };
 }
 
 interface Engine {
@@ -85,13 +91,15 @@ type OcrWindow = Window & { LabelOcr?: Engine; Layout?: LayoutApi };
 
 const w = (typeof window !== 'undefined' ? window : globalThis) as unknown as OcrWindow;
 let loading: Promise<Engine> | null = null;
+let warmingPromise: Promise<void> | null = null;
+let ocrWarmed = false;
 
 function loadScript(): Promise<Engine> {
   return (loading ??= new Promise<Engine>((ok, no) => {
     if (w.LabelOcr) return ok(w.LabelOcr);
     const s = document.createElement('script');
     s.charset = 'utf-8';
-    s.src = `${import.meta.env.BASE_URL}ocr/label-ocr.js?v=4`;
+    s.src = `${import.meta.env.BASE_URL}ocr/label-ocr.js?v=8`;
     s.onload = () => (w.LabelOcr ? ok(w.LabelOcr) : no(new Error('โหลดตัวอ่าน OCR ไม่สำเร็จ')));
     s.onerror = () => {
       s.remove();
@@ -104,10 +112,28 @@ function loadScript(): Promise<Engine> {
   }));
 }
 
-/** เรียกตอนเปิดกล้อง เพื่อเตรียมโมเดลไว้ก่อน */
+/** ตรวจสอบว่าเอนจิน OCR โหลดและอุ่นเครื่องใน Worker พร้อมใช้งานแล้วหรือยัง */
+export function isOcrReady(): boolean {
+  return ocrWarmed;
+}
+
+/** เรียกอุ่นเครื่องโมเดล OCR ล่วงหน้า (deduplicated — เรียกซ้ำพร้อมกันจะรอ promise เดียวกัน) */
 export async function warmUpOcr(onProgress?: Progress): Promise<void> {
+  if (ocrWarmed) {
+    onProgress?.('พร้อมใช้งาน OCR ภาษาไทย', 1);
+    return;
+  }
   onProgress?.('กำลังโหลดตัวอ่าน OCR ภาษาไทย (ครั้งแรก)...', 0.2);
-  await (await loadScript()).ready();
+  if (!warmingPromise) {
+    warmingPromise = (async () => {
+      await (await loadScript()).ready();
+      ocrWarmed = true;
+    })().catch((e: unknown) => {
+      warmingPromise = null;
+      throw e;
+    });
+  }
+  await warmingPromise;
   onProgress?.('พร้อมใช้งาน OCR ภาษาไทย', 1);
 }
 
@@ -122,8 +148,8 @@ export async function clearOcrMemory(): Promise<void> {
   }
 }
 
-const SENDER = /(?:นาม)?ผู้ส่ง|ฝากส่งโดย/;
-const RECEIVER = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง/;
+const SENDER = /(?:นาม)?ผู้ส่ง|ฝากส่งโดย|(?:^|\n)\s*(?:ship\s*from|from|sender|return\s*to)\s*[:：]/i;
+const RECEIVER = /(?:นาม)?ผู้รับ|กรุณา(?:นำ)?ส่ง|(?:^|\n)\s*(?:ship\s*to|deliver\s*to|recipient|consignee|to)\s*[:：]/i;
 
 /** ป้ายที่ผู้ส่งกับผู้รับอยู่บล็อกเดียวกัน: ตัดเอาเฉพาะส่วนที่ต้องการ */
 export function sliceByRole(text: string, who: Who): string {
@@ -260,6 +286,35 @@ function toResult(scan: OcrScan, who: Who): LabelText | null {
     }
   }
 
+  // External Big Postal Code Injection (Thailand Post / Shopee / Lazada thermal labels print large bold zip beside QR below address)
+  if (who === 'receiver' && !ZIP_RX.test(text)) {
+    const senderZips = new Set(
+      [...(both.sender?.text.matchAll(ZIP_RX) ?? [])].map((m) => m[1]),
+    );
+    const recvTop = block.rect?.y0 ?? (block.box ? block.box.y - block.box.h / 2 : 0);
+    const recvBottom = block.rect?.y1 ?? (block.box ? block.box.y + block.box.h / 2 : scan.h * 0.5);
+    let bestZip = '';
+    let bestDist = Infinity;
+
+    for (const line of scan.lines) {
+      const m = /^\s*([1-9]\d{4})\s*$/.exec(line.text || '');
+      if (!m) continue;
+      const z = m[1];
+      if (senderZips.has(z)) continue;
+      // Ignore postal codes sitting clearly above the receiver block (usually sender zip at top of label)
+      if (line.cy < recvTop - 20) continue;
+      const dist = Math.abs(line.cy - recvBottom);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestZip = z;
+      }
+    }
+
+    if (bestZip) {
+      text += `\n${bestZip}`;
+    }
+  }
+
   const blockMinChar = typeof block.minCharConf === 'number' ? block.minCharConf : minCharConf;
 
   return {
@@ -269,6 +324,7 @@ function toResult(scan: OcrScan, who: Who): LabelText | null {
     minCharConf: blockMinChar,
     weak: block.weak.filter((l) => text.includes(l)),
     hints: { zipHints, trackingHints },
+    rect: block.rect,
   };
 }
 
@@ -289,6 +345,24 @@ function alike(a: string, b: string): number {
 
 const normKey = (s: string) =>
   s.replace(/[\s.,/-]/g, '').replace(/[ัิ-ฺ็-๎]/g, '').toLowerCase();
+
+/** ตรวจพบตัวอักษรละตินแปลกปลอมปะปนติดกับอักษรไทย (สัญญาณว่าภาพเฟรมนั้นเบลอ/เพี้ยน) */
+function hasMixedThaiLatinNoise(s: string): boolean {
+  return /[ก-๙][a-z]|[a-z][ก-๙]/i.test(s);
+}
+
+function textQualityWeight(
+  text: string,
+  confidence: number,
+  minCharConf: number,
+  weakCount: number,
+  isZoomed = false,
+): number {
+  const base = confidence / 100 + minCharConf * 0.45 - Math.min(0.45, weakCount * 0.12);
+  const noisePenalty = hasMixedThaiLatinNoise(text) ? 0.55 : 0;
+  const zoomBonus = isZoomed && confidence >= 85 && noisePenalty === 0 ? 0.18 : 0;
+  return Math.max(0.05, base + zoomBonus - noisePenalty);
+}
 
 /** Weighted vote among string candidates from multiple frames/scales */
 function voteTextField(entries: { value: string; weight: number }[]): string {
@@ -383,13 +457,37 @@ export function fuseReceiverFrames(frames: ParsedFrameCandidate[]): {
           })),
         );
 
-  // 4) Name & Street Address: โหวตระดับบรรทัดถ่วงน้ำหนักด้วย conf
+  // 4) Name & Street Address: โหวตถ่วงน้ำหนักด้วย conf + minCharConf + โบนัสรอบ Auto-Zoom + หักคะแนนอักษรเพี้ยนปน
   const bestName = voteTextField(
-    frames.map((f) => ({ value: f.parsed.receiver_name, weight: f.label.confidence / 100 })),
+    frames.map((f) => ({
+      value: f.parsed.receiver_name,
+      weight: textQualityWeight(
+        f.parsed.receiver_name,
+        f.label.confidence,
+        f.label.minCharConf,
+        f.parsed.weakLines?.length ?? 0,
+        Boolean(f.label.isZoomed),
+      ),
+    })),
   );
-  const bestAddress = voteTextField(
-    frames.map((f) => ({ value: f.parsed.receiver_address, weight: f.label.confidence / 100 })),
+  const rawBestAddress = voteTextField(
+    frames.map((f) => ({
+      value: f.parsed.receiver_address,
+      weight: textQualityWeight(
+        f.parsed.receiver_address,
+        f.label.confidence,
+        f.label.minCharConf,
+        f.parsed.weakLines?.length ?? 0,
+        Boolean(f.label.isZoomed),
+      ),
+    })),
   );
+  // ซ่อมชื่อซอย/ถนนซ้ำอีกครั้งหลังฟิวชันด้วยเขต/ตำบล/จังหวัดที่ชนะโหวต (กรณีที่อยู่มาจากเฟรมที่ยังจับคู่เขตไม่ได้)
+  const bestAddress = repairAddressWithRegion(rawBestAddress, {
+    subdistrict: bestRegion.receiver_subdistrict,
+    district: bestRegion.receiver_district_state,
+    province: bestRegion.receiver_province_city,
+  });
 
   // 5) COD: โหวตยอดเงินหากมี COD
   const codFrames = frames.filter((f) => f.parsed.isCod);
@@ -479,26 +577,94 @@ function isHighQualitySinglePass(p: ParsedLabelResult, confidence: number, minCh
     Boolean(p.receiver_postalcode) &&
     isValidThaiPhone(p.receiver_telephone) &&
     confidence >= 94 &&
-    minCharConf >= 0.88
+    minCharConf >= 0.88 &&
+    !hasMixedThaiLatinNoise(p.receiver_name) &&
+    !hasMixedThaiLatinNoise(p.receiver_address)
+  );
+}
+
+function isCleanAutoFrame(p: ParsedLabelResult, confidence: number, minCharConf: number): boolean {
+  return (
+    p.addressConfidence === 'exact' &&
+    Boolean(p.receiver_subdistrict) &&
+    Boolean(p.receiver_postalcode) &&
+    confidence >= 88 &&
+    minCharConf >= 0.78 &&
+    !hasMixedThaiLatinNoise(p.receiver_name) &&
+    !hasMixedThaiLatinNoise(p.receiver_address)
   );
 }
 
 /**
- * อ่านและฟิวชันผู้รับระดับฟิลด์โดยตรง (รองรับ Burst Canvases, Live Callback, หรือภาพนิ่ง)
+ * ครอปซูมเฉพาะบล็อกจ่าหน้าจากภาพความละเอียดสูง (Auto-Zoom Block Crop)
+ * เพื่อให้ DBNet และ PP-OCRv5 ได้ความหนาแน่นพิกเซลของตัวอักษรไทยสูงขึ้น 2-3.5 เท่า
+ */
+function cropBlockCanvas(
+  source: HTMLCanvasElement,
+  rect?: { x0: number; y0: number; x1: number; y1: number },
+): HTMLCanvasElement | null {
+  if (!rect || typeof document === 'undefined') return null;
+  const sw = source.width;
+  const sh = source.height;
+  if (sw < 200 || sh < 120) return null;
+
+  const bw = rect.x1 - rect.x0;
+  const bh = rect.y1 - rect.y0;
+  if (bw < 60 || bh < 30) return null;
+
+  // ซูมเฉพาะเมื่อบล็อกจ่าหน้ากินพื้นที่ไม่เกิน 76% ของความกว้างหรือความสูงภาพ (ได้ประโยชน์จากการซูมจริง)
+  if (bw / sw > 0.76 && bh / sh > 0.76) return null;
+
+  const padX = Math.max(28, bw * 0.16);
+  const padY = Math.max(28, bh * 0.24);
+  const x0 = Math.max(0, Math.floor(rect.x0 - padX));
+  const y0 = Math.max(0, Math.floor(rect.y0 - padY));
+  const x1 = Math.min(sw, Math.ceil(rect.x1 + padX));
+  const y1 = Math.min(sh, Math.ceil(rect.y1 + padY));
+  const cw = x1 - x0;
+  const ch = y1 - y0;
+  if (cw < 100 || ch < 50) return null;
+
+  const maxCropSide = 1600;
+  const scale = Math.max(cw, ch) > maxCropSide ? maxCropSide / Math.max(cw, ch) : 1;
+  const outW = Math.max(1, Math.round(cw * scale));
+  const outH = Math.max(1, Math.round(ch * scale));
+
+  const out = document.createElement('canvas');
+  out.width = outW;
+  out.height = outH;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, x0, y0, cw, ch, 0, 0, outW, outH);
+  return out;
+}
+
+/**
+ * อ่านและฟิวชันผู้รับระดับฟิลด์โดยตรง (รองรับ Burst Canvases, Live Callback/Async Mini-Burst, หรือภาพนิ่ง)
  * ทำลาย rawText / bannerText / top2[] และ releaseCanvas ทันทีเมื่อเสร็จ
  */
 export async function readAndFuseReceiver(
-  source: HTMLCanvasElement | HTMLCanvasElement[] | (() => HTMLCanvasElement),
+  source:
+    | HTMLCanvasElement
+    | HTMLCanvasElement[]
+    | (() => HTMLCanvasElement | Promise<HTMLCanvasElement>),
   onProgress?: Progress,
   options: { singleFrame?: boolean } = {},
 ): Promise<{ parsed: ParsedLabelResult; valid: boolean; confidence: number } | null> {
   const engine = await loadScript();
   const frames: ParsedFrameCandidate[] = [];
 
-  const runOnCanvas = async (canvas: HTMLCanvasElement, side: number): Promise<ParsedFrameCandidate | null> => {
+  const runOnCanvas = async (
+    canvas: HTMLCanvasElement,
+    side: number,
+    isZoomed = false,
+  ): Promise<ParsedFrameCandidate | null> => {
     const scan = await engine.lines(canvas, side, null, { twoPass: true });
     const label = toResult(scan, 'receiver');
     if (!label) return null;
+    if (isZoomed) label.isZoomed = true;
     const roleText = sliceByRole(label.text, 'receiver');
     const parsed = parseThaiLabelText(roleText, label.bannerText, label.weak, {
       ...label.hints,
@@ -510,18 +676,43 @@ export async function readAndFuseReceiver(
     return { label, parsed };
   };
 
+  const tryZoomPass = async (
+    canvas: HTMLCanvasElement,
+    baseCand: ParsedFrameCandidate,
+  ): Promise<ParsedFrameCandidate | null> => {
+    const zoomed = cropBlockCanvas(canvas, baseCand.label.rect);
+    if (!zoomed) return null;
+    try {
+      return await runOnCanvas(zoomed, 960, true);
+    } finally {
+      releaseCanvas(zoomed);
+    }
+  };
+
   if (Array.isArray(source)) {
     // Burst Frame Picker (Manual live capture)
     const sigs = new Set<string>();
+    let bestSrcIdx = 0;
     for (let i = 0; i < source.length; i++) {
-      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/${source.length}...`, 0.25 + i * 0.18);
+      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/${source.length}...`, 0.25 + i * 0.16);
       const cand = await runOnCanvas(source[i], 960);
       if (!cand) continue;
+      if (frames.length === 0) bestSrcIdx = i;
       frames.push(cand);
       const sig = coreReceiverSignature(cand.parsed);
       // Normalized Early Exit: หยุดทันทีเมื่อ 2 เฟรมตรงกันและไม่มีตัวอักษรที่ลังเลมาก
-      if (sigs.has(sig) && cand.label.minCharConf >= 0.72) break;
+      if (sigs.has(sig) && cand.label.minCharConf >= 0.78) break;
       sigs.add(sig);
+    }
+
+    // Auto-Zoom Block Crop บนเฟรมที่คมที่สุดเมื่อความมั่นใจระดับตัวอักษรไทยยังไม่เต็มที่
+    if (frames.length > 0) {
+      const lead = frames[0];
+      if (!isCleanAutoFrame(lead.parsed, lead.label.confidence, lead.label.minCharConf)) {
+        onProgress?.('กำลังซูมอ่านตัวอักษรไทยให้ชัดขึ้น...', 0.78);
+        const zCand = await tryZoomPass(source[bestSrcIdx], lead);
+        if (zCand) frames.push(zCand);
+      }
     }
 
     // Fallback สำหรับโหมดกดถ่ายเอง: ถ้ารอบ 960px ไม่พบจ่าหน้า ให้ลองอ่านละเอียด 1184px และตรวจแนวตั้งบนเฟรมที่คมที่สุด
@@ -531,13 +722,15 @@ export async function readAndFuseReceiver(
       const hiRes = await runOnCanvas(bestCanvas, 1184);
       if (hiRes) {
         frames.push(hiRes);
+        const zCand = await tryZoomPass(bestCanvas, hiRes);
+        if (zCand) frames.push(zCand);
       } else {
-        let tryQuarters: number[] = [];
+        let tryQuarters: number[] = [2];
         if (engine.probeOrientation) {
           try {
             const probe = await engine.probeOrientation(bestCanvas, 640);
             if (probe.count >= 3 && probe.verticalRatio >= 0.55) {
-              tryQuarters = [1, 3];
+              tryQuarters = [1, 3, 2];
             }
           } catch {
             // ignore
@@ -550,6 +743,8 @@ export async function readAndFuseReceiver(
             const rCand = await runOnCanvas(rotated, 960);
             if (rCand) {
               frames.push(rCand);
+              const zCand = await tryZoomPass(rotated, rCand);
+              if (zCand) frames.push(zCand);
               break;
             }
           } finally {
@@ -559,29 +754,79 @@ export async function readAndFuseReceiver(
       }
     }
   } else if (typeof source === 'function') {
-    // Live video callback (Auto-Scan: อ่านสูงสุด 2 เฟรมและหยุดทันทีที่เฟรมแรกชัดครบเกณฑ์)
-    const maxFrames = options.singleFrame ? 2 : 3;
-    const sigs = new Set<string>();
-    for (let i = 0; i < maxFrames; i++) {
-      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/${maxFrames}...`, 0.3 + i * 0.2);
-      const frameCanvas = source();
-      let cand: ParsedFrameCandidate | null = null;
+    if (options.singleFrame) {
+      // Auto-Scan (Mini-Burst Sharpest Frame + Auto-Zoom / Dual-Scale 960 -> Zoom/1184):
+      // อ่านเฟรมที่คมที่สุดที่ 960px ก่อน หากยังไม่คมชัดครบเกณฑ์ ซูมอ่านเฉพาะบล็อกจ่าหน้า (หรือ 1184px) แล้วฟิวชันทันที
+      onProgress?.('กำลังอ่านซอง...', 0.35);
+      const frameCanvas = await source();
       try {
-        cand = await runOnCanvas(frameCanvas, 960);
+        const c960 = await runOnCanvas(frameCanvas, 960);
+        if (c960) {
+          frames.push(c960);
+          if (!isCleanAutoFrame(c960.parsed, c960.label.confidence, c960.label.minCharConf)) {
+            onProgress?.('กำลังซูมอ่านตัวอักษรไทยให้ชัดขึ้น...', 0.72);
+            const zCand = await tryZoomPass(frameCanvas, c960);
+            if (zCand) {
+              frames.push(zCand);
+            } else {
+              const c1184 = await runOnCanvas(frameCanvas, 1184);
+              if (c1184) frames.push(c1184);
+            }
+          }
+        } else {
+          const c1184 = await runOnCanvas(frameCanvas, 1184);
+          if (c1184) {
+            frames.push(c1184);
+            const zCand = await tryZoomPass(frameCanvas, c1184);
+            if (zCand) frames.push(zCand);
+          } else if (engine.probeOrientation) {
+            // Auto-Scan Sideways Fallback: หากวางซองตะแคง (90°/270°) ในโหมดสแกนต่อเนื่อง ตรวจแล้วหมุนอ่านอัตโนมัติ
+            try {
+              const probe = await engine.probeOrientation(frameCanvas, 640);
+              if (probe.count >= 3 && probe.verticalRatio >= 0.6) {
+                for (const q of [1, 3]) {
+                  const rotated = engine.turn(frameCanvas, q);
+                  try {
+                    const rCand = await runOnCanvas(rotated, 960);
+                    if (rCand) {
+                      frames.push(rCand);
+                      break;
+                    }
+                  } finally {
+                    releaseCanvas(rotated);
+                  }
+                }
+              }
+            } catch {
+              // ignore probe error
+            }
+          }
+        }
       } finally {
         releaseCanvas(frameCanvas);
       }
-      if (!cand) continue;
-      frames.push(cand);
-      if (options.singleFrame && isHighQualitySinglePass(cand.parsed, cand.label.confidence, cand.label.minCharConf)) {
-        break;
+    } else {
+      // Multi-frame live capture (max 3 frames)
+      const sigs = new Set<string>();
+      for (let i = 0; i < 3; i++) {
+        onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/3...`, 0.3 + i * 0.2);
+        const frameCanvas = await source();
+        let cand: ParsedFrameCandidate | null = null;
+        try {
+          cand = await runOnCanvas(frameCanvas, 960);
+        } finally {
+          releaseCanvas(frameCanvas);
+        }
+        if (!cand) continue;
+        frames.push(cand);
+        const sig = coreReceiverSignature(cand.parsed);
+        if (sigs.has(sig) && cand.label.minCharConf >= 0.72) break;
+        sigs.add(sig);
       }
-      const sig = coreReceiverSignature(cand.parsed);
-      if (sigs.has(sig) && cand.label.minCharConf >= 0.72) break;
-      sigs.add(sig);
     }
   } else {
-    // Static photo: Orientation Probe เมื่อมั่นใจสูง (count >= 6, verticalRatio >= 0.75) + อ่าน 960 & 1184px เพื่อความแม่นยำสูงสุด
+    // Static photo / Full-sensor RAM stillBitmap:
+    // Orientation Probe -> Pass 1 (960px) -> Pass 2 (Auto-Zoom Block Crop) -> Pass 3 (1184px ถ้ายังไม่คมชัดครบเกณฑ์)
     let quarters = [0, 1, 3, 2];
     if (engine.probeOrientation) {
       try {
@@ -595,23 +840,34 @@ export async function readAndFuseReceiver(
     }
 
     for (const quarter of quarters) {
-      onProgress?.(quarter ? 'กำลังลองหมุนภาพ...' : 'กำลังอ่านซอง...', 0.35 + quarter * 0.1);
+      onProgress?.(quarter ? 'กำลังลองหมุนภาพ...' : 'กำลังอ่านซอง...', 0.3 + quarter * 0.08);
       const img = quarter ? engine.turn(source, quarter) : source;
       try {
         const c960 = await runOnCanvas(img, 960);
         if (c960) {
           frames.push(c960);
           if (!isHighQualitySinglePass(c960.parsed, c960.label.confidence, c960.label.minCharConf)) {
-            onProgress?.('กำลังอ่านละเอียดเพิ่มเติม...', 0.75);
-            const c1184 = await runOnCanvas(img, 1184);
-            if (c1184) frames.push(c1184);
+            onProgress?.('กำลังซูมอ่านตัวอักษรไทยให้ชัดขึ้น...', 0.6);
+            const zCand = await tryZoomPass(img, c960);
+            if (zCand) frames.push(zCand);
+
+            const zoomClean =
+              zCand !== null &&
+              isHighQualitySinglePass(zCand.parsed, zCand.label.confidence, zCand.label.minCharConf);
+            if (!zoomClean) {
+              onProgress?.('กำลังอ่านละเอียดเพิ่มเติม...', 0.8);
+              const c1184 = await runOnCanvas(img, 1184);
+              if (c1184) frames.push(c1184);
+            }
           }
           break;
         } else if (quarter === 0) {
-          // บนภาพนิ่งมุม 0° หาก 960px ยังหาไม่เจอ ลอง 1184px ก่อนหมุนภาพ (รองรับฟอนต์เล็กบนภาพความละเอียดสูง)
+          // บนภาพนิ่งมุม 0° หาก 960px ยังหาไม่เจอ ลอง 1184px + Auto-Zoom ก่อนหมุนภาพ (รองรับฟอนต์เล็กบนภาพความละเอียดสูง)
           const c1184 = await runOnCanvas(img, 1184);
           if (c1184) {
             frames.push(c1184);
+            const zCand = await tryZoomPass(img, c1184);
+            if (zCand) frames.push(zCand);
             break;
           }
         }
@@ -718,10 +974,28 @@ export async function readLabel(
         if (r960) {
           found.push(r960);
           if (r960.minCharConf < 0.8 || r960.confidence < 88) {
+            const zoomed = cropBlockCanvas(img, r960.rect);
+            if (zoomed) {
+              try {
+                const rZoom = toResult(await engine.lines(zoomed, 960, null, { twoPass: true }), who);
+                if (rZoom) {
+                  rZoom.isZoomed = true;
+                  found.push(rZoom);
+                }
+              } finally {
+                releaseCanvas(zoomed);
+              }
+            }
             const r1184 = toResult(await engine.lines(img, 1184, null, { twoPass: true }), who);
             if (r1184) found.push(r1184);
           }
           break;
+        } else if (quarter === 0) {
+          const r1184 = toResult(await engine.lines(img, 1184, null, { twoPass: true }), who);
+          if (r1184) {
+            found.push(r1184);
+            break;
+          }
         }
       } finally {
         if (quarter) releaseCanvas(img);

@@ -32,8 +32,12 @@ export interface FrameGateOptions {
   blurThreshold?: number;
   /** Maximum consecutive-frame MAD to consider hand steady (default 26) */
   moveThreshold?: number;
-  /** Minimum MAD vs last accepted envelope to treat as a new envelope (default 5.5) */
+  /** Minimum MAD vs last accepted envelope to treat as a new envelope (default 5.0) */
   sameSceneThreshold?: number;
+  /** Minimum fraction of pixels differing by >= 16 gray levels to treat as a swapped white envelope (default 0.022) */
+  changedPixelThreshold?: number;
+  /** Maximum consecutive 'unchanged' skips before forcing an OCR verification pass so Auto-Scan never deadlocks (default 5) */
+  maxUnchangedSkips?: number;
   /** Maximum fraction of clipped specular-white pixels (Y >= 253) before flagging glare (default 0.5) */
   glareThreshold?: number;
   /** Max consecutive soft skips (blur/moving/glare) before allowing OCR anyway to prevent deadlocks (default 2) */
@@ -123,6 +127,21 @@ export function computeMad(a: Uint8Array, b: Uint8Array): number {
   return sum / n;
 }
 
+/**
+ * Fraction (0..1) of pixels whose grayscale intensity changed by at least `pixelDiff`.
+ * Detects swapped white envelopes (where 90%+ is white background so global MAD is small,
+ * yet text strokes differ sharply on 2.5%–10% of pixels).
+ */
+export function computeChangedRatio(a: Uint8Array, b: Uint8Array, pixelDiff = 16): number {
+  const n = Math.min(a.length, b.length);
+  if (n === 0) return 1;
+  let changed = 0;
+  for (let i = 0; i < n; i++) {
+    if (Math.abs(a[i] - b[i]) >= pixelDiff) changed++;
+  }
+  return changed / n;
+}
+
 function drawGrayThumbnail(
   source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
   roi: CropRoi | undefined,
@@ -162,7 +181,9 @@ export function createFrameGate(options: FrameGateOptions = {}) {
   const thumbH = options.thumbH ?? DEFAULT_H;
   const blurThreshold = options.blurThreshold ?? 12;
   const moveThreshold = options.moveThreshold ?? 26;
-  const sameSceneThreshold = options.sameSceneThreshold ?? 5.5;
+  const sameSceneThreshold = options.sameSceneThreshold ?? 5.0;
+  const changedPixelThreshold = options.changedPixelThreshold ?? 0.022;
+  const maxUnchangedSkips = options.maxUnchangedSkips ?? 5;
   const glareThreshold = options.glareThreshold ?? 0.5;
   const maxConsecutiveSoftSkips = options.maxConsecutiveSoftSkips ?? 2;
 
@@ -174,6 +195,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
   let hasPrev = false;
   let hasAccepted = false;
   let softSkipCount = 0;
+  let unchangedSkipCount = 0;
   let scratchCanvas: HTMLCanvasElement | null = null;
 
   const getScratch = () => {
@@ -209,12 +231,19 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       const metrics = computeGrayMetrics(currThumb, thumbW, thumbH);
       const motionMad = hasPrev ? computeMad(currThumb, prevThumb) : 0;
       const sceneMad = hasAccepted ? computeMad(currThumb, acceptedThumb) : 255;
+      const changedRatio = hasAccepted ? computeChangedRatio(currThumb, acceptedThumb, 16) : 1;
 
       // Update prevThumb in-place (no allocation)
       prevThumb.set(currThumb);
       hasPrev = true;
 
-      if (hasAccepted && sceneMad < sameSceneThreshold) {
+      // Detect unchanged scene ONLY when BOTH global MAD and local stroke-change ratio stay low,
+      // and enforce a hard cap (`maxUnchangedSkips`) so Auto-Scan NEVER stalls permanently on white envelopes.
+      const looksUnchanged =
+        hasAccepted && sceneMad < sameSceneThreshold && changedRatio < changedPixelThreshold;
+
+      if (looksUnchanged && unchangedSkipCount < maxUnchangedSkips) {
+        unchangedSkipCount++;
         softSkipCount = 0;
         return {
           ok: false,
@@ -225,6 +254,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
           sceneMad,
         };
       }
+      unchangedSkipCount = 0;
 
       // Anti-deadlock: อย่าให้ soft gate (blur/moving/glare) บล็อก OCR ตลอดไปบนกล้องมือถือ
       const allowBypass = softSkipCount >= maxConsecutiveSoftSkips;
@@ -282,13 +312,16 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       acceptedThumb.set(prevThumb);
       hasAccepted = true;
       softSkipCount = 0;
+      unchangedSkipCount = 0;
     },
 
-    /** Reset accepted scene (e.g. when user taps "เพิ่มอีกชิ้น"). */
+    /** Reset accepted scene & previous frame (after cooldown / resume / manual skip) so next parcel reads cleanly. */
     resetScene(): void {
       acceptedThumb.fill(0);
       hasAccepted = false;
+      hasPrev = false;
       softSkipCount = 0;
+      unchangedSkipCount = 0;
     },
 
     /** Zero-fill all RAM buffers and release temporary scratch canvas immediately. */
@@ -299,6 +332,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       hasPrev = false;
       hasAccepted = false;
       softSkipCount = 0;
+      unchangedSkipCount = 0;
       releaseCanvas(scratchCanvas);
       scratchCanvas = null;
     },
@@ -380,5 +414,26 @@ export async function captureSharpBurst(
       for (const c of canvases) releaseCanvas(c);
     },
   };
+}
+
+/**
+ * Rapid Mini-Burst for Continuous Auto-Scan:
+ * Captures 3 quick video frames over ~140ms, keeps ONLY the single sharpest RGB canvas,
+ * and releases the discarded frames immediately to dodge focus-hunting & hand micro-shake.
+ */
+export async function captureBestVideoFrame(
+  video: HTMLVideoElement,
+  roi?: CropRoi,
+  options: { frames?: number; intervalMs?: number } = {},
+): Promise<HTMLCanvasElement> {
+  const burst = await captureSharpBurst(video, roi, {
+    totalFrames: options.frames ?? 3,
+    keepTop: 1,
+    intervalMs: options.intervalMs ?? 70,
+  });
+  if (burst.canvases.length > 0) {
+    return burst.canvases[0];
+  }
+  return captureCanvas(video, roi);
 }
 

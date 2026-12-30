@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   Banknote,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  ChevronUp,
   MapPin,
   Pencil,
   Trash2,
@@ -30,6 +33,8 @@ export const CameraRecentResults: React.FC<CameraRecentResultsProps> = ({
   onOpenFullList,
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerFilter, setPickerFilter] = useState<'all' | 'issues'>('all');
   const prevNewestIdRef = useRef<string | null>(null);
 
   const newestId = items[0]?.id ?? null;
@@ -38,9 +43,23 @@ export const CameraRecentResults: React.FC<CameraRecentResultsProps> = ({
   useEffect(() => {
     if (newestId && newestId !== prevNewestIdRef.current) {
       setSelectedId(newestId);
+      setPickerOpen(false);
     }
     prevNewestIdRef.current = newestId;
   }, [newestId]);
+
+  const itemStats = useMemo(() => {
+    const errorCounts = new Map<string, number>();
+    let withErrors = 0;
+    let readyCount = 0;
+    for (const it of items) {
+      const errLen = validateShipmentItem(it).filter((i) => i.severity === 'error').length;
+      errorCounts.set(it.id, errLen);
+      if (errLen > 0) withErrors++;
+      else if (it.reviewed !== false) readyCount++;
+    }
+    return { errorCounts, withErrors, readyCount };
+  }, [items]);
 
   if (items.length === 0) return null;
 
@@ -62,6 +81,31 @@ export const CameraRecentResults: React.FC<CameraRecentResultsProps> = ({
   const svc = getServiceById(activeItem.service_no);
   const box = getBoxById(activeItem.box_id);
 
+  const activeDotColor =
+    errors.length > 0
+      ? 'bg-[#B91C1C]'
+      : isUnreviewed
+        ? 'bg-[#F59E0B]'
+        : 'bg-[#15803D]';
+
+  const canGoOlder = selectedIndex < items.length - 1;
+  const canGoNewer = selectedIndex > 0;
+
+  const handleGoOlder = () => {
+    if (!canGoOlder) return;
+    setSelectedId(items[selectedIndex + 1].id);
+  };
+
+  const handleGoNewer = () => {
+    if (!canGoNewer) return;
+    setSelectedId(items[selectedIndex - 1].id);
+  };
+
+  const filteredPickerItems =
+    pickerFilter === 'issues' && itemStats.withErrors > 0
+      ? items.filter((it) => (itemStats.errorCounts.get(it.id) ?? 0) > 0)
+      : items;
+
   const handlePickCandidate = (item: ShipmentItem, c: MasterAddressItem) => {
     onUpdateItem({
       ...item,
@@ -76,13 +120,29 @@ export const CameraRecentResults: React.FC<CameraRecentResultsProps> = ({
 
   return (
     <section className="space-y-3 rounded-[26px] bg-white p-4 sm:p-5">
-      {/* Header Row */}
+      {/* Focus Block Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-[16px] font-bold text-[#010101]">ผลการสแกน</h3>
-          <span className="shrink-0 rounded-full bg-[#F1F3F6] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#636366]">
-            #{activeOrder} / {items.length}
-          </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="truncate text-[16px] font-bold text-[#010101]">ผลการสแกน</h3>
+            <span className="shrink-0 rounded-full bg-[#F1F3F6] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#636366]">
+              {items.length} ซอง
+            </span>
+          </div>
+          {items.length > 1 && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] font-semibold">
+              {itemStats.readyCount > 0 && (
+                <span className="text-[#15803D]">
+                  ครบ <span className="font-mono tabular-nums">{itemStats.readyCount}</span>
+                </span>
+              )}
+              {itemStats.withErrors > 0 && (
+                <span className="text-[#991B1B]">
+                  รอตรวจ <span className="font-mono tabular-nums">{itemStats.withErrors}</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <button
@@ -95,38 +155,155 @@ export const CameraRecentResults: React.FC<CameraRecentResultsProps> = ({
         </button>
       </div>
 
-      {/* Horizontal Item Switcher (Newest First -> Descending) when > 1 item */}
+      {/* One UI Capsule Stepper + Expandable Vertical Picker (Zero Horizontal Scroll) */}
       {items.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {items.map((it, idx) => {
-            const orderNum = items.length - idx;
-            const isActive = it.id === activeItem.id;
-            const itErrors = validateShipmentItem(it).filter((i) => i.severity === 'error');
-            const dotColor =
-              itErrors.length > 0
-                ? 'bg-[#B91C1C]'
-                : it.reviewed === false
-                  ? 'bg-[#F59E0B]'
-                  : 'bg-[#15803D]';
+        <div className="space-y-2">
+          <div className="flex items-center gap-1 rounded-full bg-[#F1F3F6] p-1">
+            <button
+              type="button"
+              onClick={handleGoOlder}
+              disabled={!canGoOlder}
+              aria-label="ซองก่อนหน้า"
+              className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA] disabled:bg-transparent disabled:text-[#8E8E93]/50"
+            >
+              <ChevronLeft className="h-5 w-5" strokeWidth={2} />
+            </button>
 
-            return (
-              <button
-                key={it.id}
-                type="button"
-                onClick={() => setSelectedId(it.id)}
-                className={`inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition duration-200 active:scale-[0.97] ${
-                  isActive
-                    ? 'bg-[#141416] text-white'
-                    : 'bg-[#F1F3F6] text-[#636366] active:bg-[#E6E6EA]'
-                }`}
-              >
-                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} />
-                <span className="font-mono tabular-nums">
-                  {idx === 0 ? `ล่าสุด #${orderNum}` : `#${orderNum}`}
+            <button
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              aria-expanded={pickerOpen}
+              className="flex min-h-[48px] min-w-0 flex-1 select-none items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold text-[#010101] transition duration-200 active:scale-[0.98]"
+            >
+              <span className={`h-2 w-2 shrink-0 rounded-full ${activeDotColor}`} />
+              <span className="truncate font-mono text-[13px] font-bold tabular-nums">
+                ซอง #{activeOrder} / {items.length}
+              </span>
+              {selectedIndex === 0 && (
+                <span className="shrink-0 rounded-full bg-[#141416] px-2 py-0.5 text-[10px] font-bold text-white">
+                  ล่าสุด
                 </span>
-              </button>
-            );
-          })}
+              )}
+              {pickerOpen ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[#636366]" strokeWidth={2} />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#636366]" strokeWidth={2} />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGoNewer}
+              disabled={!canGoNewer}
+              aria-label="ซองถัดไป"
+              className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.97] active:bg-[#E6E6EA] disabled:bg-transparent disabled:text-[#8E8E93]/50"
+            >
+              <ChevronRight className="h-5 w-5" strokeWidth={2} />
+            </button>
+          </div>
+
+          {/* Expandable Vertical Selector List (One UI Soft Inset Panel) */}
+          {pickerOpen && (
+            <div className="space-y-2 rounded-[20px] bg-[#F1F3F6] p-2">
+              {itemStats.withErrors > 0 && itemStats.withErrors < items.length && (
+                <div className="grid grid-cols-2 gap-1 rounded-full bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPickerFilter('all')}
+                    className={`min-h-[48px] select-none rounded-full px-3 text-xs font-semibold transition duration-200 active:scale-[0.97] ${
+                      pickerFilter === 'all'
+                        ? 'bg-[#141416] text-white'
+                        : 'text-[#636366]'
+                    }`}
+                  >
+                    ทั้งหมด (<span className="font-mono tabular-nums">{items.length}</span>)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerFilter('issues')}
+                    className={`min-h-[48px] select-none rounded-full px-3 text-xs font-semibold transition duration-200 active:scale-[0.97] ${
+                      pickerFilter === 'issues'
+                        ? 'bg-[#141416] text-white'
+                        : 'text-[#991B1B]'
+                    }`}
+                  >
+                    รอตรวจ (<span className="font-mono tabular-nums">{itemStats.withErrors}</span>)
+                  </button>
+                </div>
+              )}
+
+              <div className="scroll-touch max-h-60 space-y-1">
+                {filteredPickerItems.map((it) => {
+                  const idx = items.findIndex((x) => x.id === it.id);
+                  const orderNum = items.length - idx;
+                  const isActive = it.id === activeItem.id;
+                  const errCount = itemStats.errorCounts.get(it.id) ?? 0;
+                  const dotColor =
+                    errCount > 0
+                      ? 'bg-[#B91C1C]'
+                      : it.reviewed === false
+                        ? 'bg-[#F59E0B]'
+                        : 'bg-[#15803D]';
+
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(it.id);
+                        setPickerOpen(false);
+                      }}
+                      className={`flex min-h-[48px] w-full select-none items-center justify-between gap-2.5 rounded-[16px] px-3 py-2 text-left transition duration-200 active:scale-[0.98] ${
+                        isActive
+                          ? 'bg-[#FDECEE] ring-[1.5px] ring-[#D31924]'
+                          : 'bg-white active:bg-[#E6E6EA]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
+                        <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-[#636366]">
+                          #{orderNum}
+                        </span>
+                        <div className="min-w-0">
+                          <div
+                            className={`truncate text-[13px] font-semibold ${
+                              isActive ? 'text-[#A9121B]' : 'text-[#010101]'
+                            }`}
+                          >
+                            {it.receiver_name || '(ไม่พบชื่อผู้รับ)'}
+                          </div>
+                          <div className="truncate text-[11px] text-[#636366]">
+                            {it.receiver_subdistrict
+                              ? `${it.receiver_subdistrict} · ${it.receiver_postalcode}`
+                              : it.receiver_postalcode || 'รอระบุพื้นที่'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {idx === 0 && (
+                          <span className="rounded-full bg-[#141416] px-2 py-0.5 text-[10px] font-bold text-white">
+                            ล่าสุด
+                          </span>
+                        )}
+                        {errCount > 0 ? (
+                          <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#991B1B]">
+                            ตรวจ {errCount}
+                          </span>
+                        ) : it.reviewed === false ? (
+                          <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
+                            รอตรวจ
+                          </span>
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 text-[#15803D]" strokeWidth={2} />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

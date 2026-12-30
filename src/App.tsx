@@ -23,7 +23,7 @@ import { StepHeaderBar, type StepMeta, type WizardStep } from './components/Step
 import { useFullscreen } from './hooks/useFullscreen';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { downloadCmpExcel } from './lib/excelExport';
-import { clearOcrMemory } from './lib/ocrEngine';
+import { clearOcrMemory, isOcrReady, warmUpOcr } from './lib/ocrEngine';
 import { getBoxById, getServiceById, isExactMasterAddress } from './lib/masterData';
 import { confirmReviewed, nextToReview, settleWarnings } from './lib/reviewState';
 import {
@@ -72,6 +72,35 @@ export function App() {
   const [isExported, setIsExported] = useState(true);
   const [showExitGuard, setShowExitGuard] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Silent background OCR pre-warm during Steps 1–4 so Step 5 Camera starts scanning in 0ms
+  useEffect(() => {
+    if (currentStep > 4 || isOcrReady()) return;
+    let cancelled = false;
+    const kickOff = () => {
+      if (cancelled || isOcrReady()) return;
+      void warmUpOcr().catch(() => {
+        // Silent retry happens when user actually enters camera/upload
+      });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(kickOff, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timerId = window.setTimeout(kickOff, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [currentStep]);
 
   const itemsRef = useRef<ShipmentItem[]>(items);
   itemsRef.current = items;

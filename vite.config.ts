@@ -45,7 +45,8 @@ export default defineConfig(({ command }) => ({
   esbuild:
     command === 'build'
       ? {
-          drop: ['console', 'debugger'],
+          drop: ['debugger'],
+          pure: ['console.log', 'console.debug', 'console.warn', 'console.error'],
         }
       : undefined,
   server: {

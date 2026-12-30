@@ -80,7 +80,7 @@ const requiredHeaders = [
   'Referrer-Policy',
   'Permissions-Policy',
 ];
-for (const rel of ['firebase.json', 'server/index.mjs', 'vite.config.ts']) {
+for (const rel of ['firebase.json', 'vercel.json', 'server/index.mjs', 'vite.config.ts']) {
   const txt = fs.readFileSync(path.join(root, rel), 'utf8');
   const missing = requiredHeaders.filter((h) => !txt.includes(h));
   check(missing.length === 0, `Security headers configured in ${rel}`, missing.join(', '));

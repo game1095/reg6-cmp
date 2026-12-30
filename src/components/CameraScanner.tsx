@@ -7,12 +7,15 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Clock,
   Flashlight,
   FlashlightOff,
   ImagePlus,
   Layers,
   Loader2,
   Minus,
+  Pause,
+  Play,
   Plus,
   ScanText,
   SlidersHorizontal,
@@ -28,6 +31,7 @@ import { createAutoScanner, type AutoStatus } from '../lib/autoScan';
 import {
   clearOcrMemory,
   createFrameGate,
+  isOcrReady,
   playScanSuccessFeedback,
   scanReceiverFromSource,
   warmUpOcr,
@@ -66,6 +70,7 @@ interface CameraScannerProps {
 const ROI: CropRoi = { x: 0.06, y: 0.1, w: 0.88, h: 0.8 };
 const INTERVAL_PRESETS = [1, 2, 3, 5] as const;
 const ITEM_DELAY_PRESETS = [0, 1.5, 3, 5] as const;
+const PREP_DELAY_PRESETS = [0, 3, 5, 8] as const;
 
 const formatSec = (s: number) => (Number.isInteger(s) ? String(s) : s.toFixed(1));
 const clampHalfSec = (n: number, min: number, max: number) =>
@@ -126,6 +131,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     zoomSupported,
     zoomLevel,
     cycleZoom,
+    takeStillPhoto,
+    triggerRefocus,
     startCamera,
     stopCamera,
   } = useRearCamera({
@@ -135,20 +142,28 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
-  const [ocrReady, setOcrReady] = useState(false);
+  const [ocrReady, setOcrReady] = useState(() => isOcrReady());
   const [ocrStatus, setOcrStatus] = useState('');
   const [ocrProgress, setOcrProgress] = useState(0);
 
   const [autoRunning, setAutoRunning] = useState(false);
+  const [autoPausedByUser, setAutoPausedByUser] = useState(false);
   const [autoStatus, setAutoStatus] = useState<AutoStatus>('waiting');
   const [autoMisses, setAutoMisses] = useState(0);
   const [autoBannerName, setAutoBannerName] = useState('');
+  const [autoBannerRegion, setAutoBannerRegion] = useState('');
   const [autoAddedOrder, setAutoAddedOrder] = useState(0);
+  const [autoStartDelay, setAutoStartDelay] = useState(5);
   const [cooldownMs, setCooldownMs] = useState(0);
+  const [cooldownTotalMs, setCooldownTotalMs] = useState(0);
+  const [autoFlashSuccess, setAutoFlashSuccess] = useState(false);
   const [gateHint, setGateHint] = useState('');
   const [gateReason, setGateReason] = useState<FrameGateReason | null>(null);
 
+  const autoPausedByUserRef = useRef(false);
+
   const [showCheckmark, setShowCheckmark] = useState(false);
+  const [focusPulse, setFocusPulse] = useState(false);
   const [lastScanned, setLastScanned] = useState<ParsedLabelResult | null>(null);
   const [scanHint, setScanHint] = useState('เปิดกล้องหลัง เล็งที่อยู่ในกรอบแล้วกดถ่าย');
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
@@ -185,15 +200,20 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     }
   }, []);
 
-  const triggerSuccessVisual = useCallback((parsed: ParsedLabelResult) => {
+  const triggerSuccessVisual = useCallback((parsed: ParsedLabelResult, nonBlocking = false) => {
     setLastScanned(parsed);
-    setShowCheckmark(true);
+    if (nonBlocking) {
+      setAutoFlashSuccess(true);
+      window.setTimeout(() => setAutoFlashSuccess(false), 900);
+    } else {
+      setShowCheckmark(true);
+      window.setTimeout(() => {
+        setShowCheckmark(false);
+      }, 1000);
+    }
     if (soundEnabledRef.current) {
       playScanSuccessFeedback();
     }
-    setTimeout(() => {
-      setShowCheckmark(false);
-    }, 1000);
   }, []);
 
   const callbacksRef = useRef({
@@ -203,6 +223,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     onAutoAddedNotify,
     reviewMode,
     triggerSuccessVisual,
+    triggerRefocus,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -212,6 +233,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       onAutoAddedNotify,
       reviewMode,
       triggerSuccessVisual,
+      triggerRefocus,
     };
   }, [
     getLatestItems,
@@ -220,6 +242,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     onAutoAddedNotify,
     reviewMode,
     triggerSuccessVisual,
+    triggerRefocus,
   ]);
 
   const frameGateRef = useRef<ReturnType<typeof createFrameGate> | null>(null);
@@ -235,6 +258,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     scannerRef.current = createAutoScanner<ParsedLabelResult, ShipmentItem>({
       seconds: autoSeconds,
       itemDelaySeconds: autoItemDelay,
+      startDelaySeconds: autoStartDelay,
       checkFrame: () => {
         const video = videoRef.current;
         if (!video || video.videoWidth === 0) {
@@ -244,6 +268,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       },
       onSceneAccepted: () => {
         frameGateRef.current?.markAccepted();
+      },
+      onResetScene: () => {
+        frameGateRef.current?.resetScene();
+      },
+      onNeedRefocus: () => {
+        void callbacksRef.current.triggerRefocus();
       },
       read: async () => {
         const video = videoRef.current;
@@ -266,7 +296,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       onStatus: (status, info) => {
         setAutoStatus(status);
         setAutoMisses(info.misses);
-        setCooldownMs(status === 'cooldown' ? (info.cooldownRemainingMs ?? 0) : 0);
+        if (status === 'cooldown' || status === 'preparing') {
+          setCooldownMs(info.cooldownRemainingMs ?? 0);
+          if (info.cooldownTotalMs) setCooldownTotalMs(info.cooldownTotalMs);
+        } else {
+          setCooldownMs(0);
+          setCooldownTotalMs(0);
+        }
         if (status === 'skipped_gate') {
           setGateReason(info.gateReason ?? null);
           setGateHint(info.gateHint || '');
@@ -278,7 +314,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           const countNow = callbacksRef.current.getLatestItems().length;
           setAutoAddedOrder(countNow);
           setAutoBannerName(info.parsed.receiver_name || '');
-          callbacksRef.current.triggerSuccessVisual(info.parsed);
+          setAutoBannerRegion(
+            info.parsed.receiver_subdistrict
+              ? `${info.parsed.receiver_subdistrict} ${info.parsed.receiver_postalcode}`.trim()
+              : info.parsed.receiver_postalcode || '',
+          );
+          // Non-blocking green reticle + chime so user can immediately align the next parcel
+          callbacksRef.current.triggerSuccessVisual(info.parsed, true);
           if (callbacksRef.current.reviewMode === 'each') {
             scannerRef.current?.pause();
           }
@@ -286,6 +328,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         } else if (status === 'improved' && info.parsed) {
           setLastScanned(info.parsed);
           setAutoBannerName(info.parsed.receiver_name || '');
+          setAutoBannerRegion(
+            info.parsed.receiver_subdistrict
+              ? `${info.parsed.receiver_subdistrict} ${info.parsed.receiver_postalcode}`.trim()
+              : info.parsed.receiver_postalcode || '',
+          );
         }
       },
     });
@@ -294,10 +341,14 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const stopAutoScanner = useCallback(() => {
     scannerRef.current?.stop();
     frameGateRef.current?.clear();
+    autoPausedByUserRef.current = false;
+    setAutoPausedByUser(false);
     setAutoRunning(false);
     setAutoStatus('waiting');
     setAutoMisses(0);
     setCooldownMs(0);
+    setCooldownTotalMs(0);
+    setAutoFlashSuccess(false);
     setGateReason(null);
     setGateHint('');
     releaseWakeLock();
@@ -310,6 +361,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   useEffect(() => {
     scannerRef.current?.setItemDelaySeconds(autoItemDelay);
   }, [autoItemDelay]);
+
+  useEffect(() => {
+    scannerRef.current?.setStartDelaySeconds(autoStartDelay);
+  }, [autoStartDelay]);
 
   useEffect(() => {
     if (scanMode !== 'auto' && scannerRef.current?.running) {
@@ -336,10 +391,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       const wasBarcode = prevBarcodeOpenRef.current;
       if (wasBarcode && isTabActive) {
         startCamera().then((ok) => {
-          if (ok && scanner.running) scanner.resume();
+          if (ok && scanner.running && !autoPausedByUserRef.current) scanner.resume();
           else if (!ok) stopAutoScanner();
         });
-      } else {
+      } else if (!autoPausedByUserRef.current) {
         scanner.resume();
       }
     }
@@ -365,12 +420,14 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         if (!opened) return false;
       }
 
-      if (!ocrReady) {
+      if (!ocrReady && !isOcrReady()) {
         setScanHint('กำลังโหลดตัวอ่าน OCR ภาษาไทย...');
         await warmUpOcr((status, progress) => {
           setOcrStatus(status);
           setOcrProgress(Math.round(progress * 100));
         });
+        setOcrReady(true);
+      } else if (!ocrReady) {
         setOcrReady(true);
       }
 
@@ -423,23 +480,54 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     if (!ok) return;
 
     await requestWakeLock();
+    autoPausedByUserRef.current = false;
+    setAutoPausedByUser(false);
     setAutoRunning(true);
-    setAutoStatus('empty');
+    setAutoStatus(autoStartDelay > 0 ? 'preparing' : 'empty');
+    setCooldownMs(autoStartDelay * 1000);
+    setCooldownTotalMs(autoStartDelay * 1000);
     setAutoMisses(0);
     scannerRef.current?.start();
-  }, [autoRunning, ensureCameraAndOcr, requestWakeLock, stopAutoScanner]);
+  }, [autoRunning, autoStartDelay, ensureCameraAndOcr, requestWakeLock, stopAutoScanner]);
+
+  const handleToggleAutoPause = useCallback(() => {
+    const scanner = scannerRef.current;
+    if (!scanner || !scanner.running) return;
+    if (autoPausedByUserRef.current) {
+      autoPausedByUserRef.current = false;
+      setAutoPausedByUser(false);
+      scanner.resume();
+    } else {
+      autoPausedByUserRef.current = true;
+      setAutoPausedByUser(true);
+      scanner.pause();
+    }
+  }, []);
+
+  const handleRefocusTap = useCallback(async () => {
+    if (!cameraActive || isBusy) return;
+    setFocusPulse(true);
+    await triggerRefocus();
+    window.setTimeout(() => setFocusPulse(false), 380);
+  }, [cameraActive, isBusy, triggerRefocus]);
 
   const handleCaptureAndRead = useCallback(async () => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || isBusy || isModalOpen || isBarcodeOpen) return;
 
     setIsBusy(true);
-    setOcrProgress(12);
-    setOcrStatus('กำลังอ่านข้อความจากซอง...');
+    setOcrProgress(10);
+    setOcrStatus('กำลังจับภาพความละเอียดสูง...');
     setScanHint('กำลังอ่านและแยกข้อมูล...');
     await waitForBrowserPaint();
 
     try {
+      const displayAspect =
+        video.clientWidth > 0 && video.clientHeight > 0
+          ? video.clientWidth / video.clientHeight
+          : undefined;
+      const stillBitmap = await takeStillPhoto();
+
       const result = await scanReceiverFromSource(
         video,
         ROI,
@@ -447,7 +535,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           setOcrStatus(status);
           setOcrProgress(Math.round(progress * 100));
         },
-        { useBurst: true },
+        { useBurst: true, stillBitmap, displayAspect },
       );
 
       if (!result.valid) {
@@ -469,7 +557,15 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       setOcrStatus('');
       setOcrProgress(0);
     }
-  }, [isBusy, isModalOpen, isBarcodeOpen, onManualCaptureParsed, triggerSuccessVisual, videoRef]);
+  }, [
+    isBusy,
+    isModalOpen,
+    isBarcodeOpen,
+    onManualCaptureParsed,
+    takeStillPhoto,
+    triggerSuccessVisual,
+    videoRef,
+  ]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -486,11 +582,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     await waitForBrowserPaint();
 
     try {
-      if (!ocrReady) {
+      if (!ocrReady && !isOcrReady()) {
         await warmUpOcr((status, progress) => {
           setOcrStatus(status);
           setOcrProgress(Math.round(progress * 100));
         });
+        setOcrReady(true);
+      } else if (!ocrReady) {
         setOcrReady(true);
       }
 
@@ -537,36 +635,65 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const processingActive = isBusy || uploadingPhotos;
   const isReadingNow = processingActive || (autoRunning && autoStatus === 'reading');
 
-  const reticleStrokeColor = showCheckmark
-    ? '#22C55E'
-    : isReadingNow
-      ? '#D31924'
-      : '#FFFFFF';
+  const reticleStrokeColor =
+    showCheckmark || autoFlashSuccess
+      ? '#22C55E'
+      : focusPulse || (autoRunning && (autoStatus === 'preparing' || autoPausedByUser))
+        ? '#F59E0B'
+        : isReadingNow
+          ? '#D31924'
+          : '#FFFFFF';
+
+  const countdownProgressPct =
+    cooldownTotalMs > 0
+      ? Math.max(0, Math.min(100, (cooldownMs / cooldownTotalMs) * 100))
+      : 0;
 
   const autoStatusDisplay = (() => {
     if (!autoRunning) return null;
+    if (autoPausedByUser) {
+      return {
+        cls: 'bg-[#141416]/90 ring-1 ring-[#F59E0B] text-white',
+        icon: 'pause' as const,
+        title: 'พักสแกนชั่วคราว',
+        sub: 'กด "สแกนต่อ" ด้านล่างเมื่อพร้อม',
+      };
+    }
     switch (autoStatus) {
+      case 'preparing': {
+        const secLeft = Math.max(1, Math.ceil(cooldownMs / 1000));
+        return {
+          cls: 'bg-[#141416]/90 ring-1 ring-[#F59E0B] text-white',
+          icon: 'clock' as const,
+          title: `เตรียมวางซอง (เริ่มใน ${secLeft} วิ)`,
+          sub: 'จัดซองให้อยู่ในกรอบแล้วถือให้นิ่ง',
+        };
+      }
       case 'reading':
         return {
           cls: 'bg-[#141416]/90 ring-1 ring-[#D31924] text-white',
           icon: 'spinner' as const,
-          title: 'กำลังอ่าน ถือซองนิ่งๆ',
+          title: 'กำลังอ่านซอง ถือให้นิ่ง...',
           sub: '',
         };
-      case 'cooldown':
+      case 'cooldown': {
+        const latestSummary = [autoBannerName, autoBannerRegion].filter(Boolean).join(' · ');
         return {
           cls: 'bg-[#141416]/90 ring-1 ring-[#22C55E] text-white',
           icon: 'check' as const,
           title: `พักเปลี่ยนซอง (${(cooldownMs / 1000).toFixed(1)} วิ)`,
-          sub: autoBannerName ? `ล่าสุด: ${autoBannerName} · วางซองถัดไปได้เลย` : 'วางซองถัดไปได้เลย',
+          sub: latestSummary ? `เก็บ #${autoAddedOrder}: ${latestSummary}` : 'วางซองถัดไปได้เลย',
         };
-      case 'added':
+      }
+      case 'added': {
+        const latestSummary = [autoBannerName, autoBannerRegion].filter(Boolean).join(' · ');
         return {
           cls: 'bg-[#15803D] text-white',
           icon: 'check' as const,
-          title: `เก็บแล้ว ซองที่ ${autoAddedOrder} เปลี่ยนซองได้เลย`,
-          sub: autoBannerName,
+          title: `เก็บแล้ว ซองที่ #${autoAddedOrder} เปลี่ยนซองได้เลย`,
+          sub: latestSummary,
         };
+      }
       case 'improved':
         return {
           cls: 'bg-[#141416]/90 ring-1 ring-[#22C55E] text-white',
@@ -629,9 +756,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-3">
-      {/* Camera Viewfinder — adapts smoothly from short/landscape (220px) to tall phones (460px) */}
+      {/* Camera Viewfinder — taller portrait framing preserves sensor resolution for crisp Thai OCR */}
       <div className="relative w-full max-w-full overflow-hidden rounded-[26px] bg-[#141416]">
-        <div className="relative flex h-[clamp(220px,46dvh,460px)] w-full items-center justify-center overflow-hidden lg:h-auto lg:aspect-[16/10] lg:max-h-[440px]">
+        <div
+          onClick={handleRefocusTap}
+          className="relative flex h-[clamp(260px,52dvh,480px)] w-full items-center justify-center overflow-hidden lg:h-auto lg:aspect-[16/10] lg:max-h-[440px]"
+        >
           <video
             ref={videoRef}
             playsInline
@@ -669,7 +799,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
             <>
               {/* Dual-Stroke Reticle ROI */}
               <div
-                className="pointer-events-none absolute rounded-[16px] transition-colors duration-200"
+                className="pointer-events-none absolute overflow-hidden rounded-[16px] transition-colors duration-200"
                 style={{
                   left: `${ROI.x * 100}%`,
                   top: `${ROI.y * 100}%`,
@@ -694,6 +824,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   className="reticle-corner absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-br-xl border-b-[3px] border-r-[3px]"
                   style={{ borderColor: reticleStrokeColor }}
                 />
+                {autoRunning && autoStatus === 'reading' && (
+                  <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[#D31924]" />
+                )}
               </div>
 
               {/* Top-Left Status Pill HUD */}
@@ -719,8 +852,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                 </span>
               </div>
 
-              {/* Top-Right HUD: Zoom + Torch (48x48px circle) + Count Pill */}
-              <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+              {/* Top-Right HUD: Zoom + Flash (48x48px circle) + Count Pill */}
+              <div
+                className="absolute right-3 top-3 z-20 flex items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
                 {zoomSupported && (
                   <button
                     type="button"
@@ -775,6 +911,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                       {autoStatusDisplay.icon === 'spinner' && (
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
                       )}
+                      {autoStatusDisplay.icon === 'clock' && (
+                        <Clock className="h-4 w-4 text-[#F59E0B]" strokeWidth={2} />
+                      )}
+                      {autoStatusDisplay.icon === 'pause' && (
+                        <Pause className="h-4 w-4 text-[#F59E0B]" strokeWidth={2} />
+                      )}
                       {autoStatusDisplay.icon === 'check' && (
                         <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
                       )}
@@ -788,11 +930,39 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                         {autoStatusDisplay.sub}
                       </div>
                     )}
-                    {(autoStatus === 'duplicate' ||
-                      (autoStatus === 'skipped_gate' && gateReason === 'unchanged')) && (
+                    {(autoStatus === 'preparing' || autoStatus === 'cooldown') &&
+                      !autoPausedByUser &&
+                      cooldownTotalMs > 0 && (
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-100 ${
+                              autoStatus === 'preparing' ? 'bg-[#F59E0B]' : 'bg-[#22C55E]'
+                            }`}
+                            style={{ width: `${countdownProgressPct}%` }}
+                          />
+                        </div>
+                      )}
+                    {(autoStatus === 'preparing' || autoStatus === 'cooldown') &&
+                      !autoPausedByUser && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            scannerRef.current?.scanNow();
+                          }}
+                          className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                        >
+                          <ScanText className="h-4 w-4" strokeWidth={2} />
+                          <span>
+                            {autoStatus === 'preparing' ? 'เริ่มสแกนทันที' : 'พร้อมแล้ว อ่านเลย'}
+                          </span>
+                        </button>
+                      )}
+                    {autoStatus === 'duplicate' && (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           frameGateRef.current?.resetScene();
                           scannerRef.current?.addAnyway();
                         }}
@@ -800,6 +970,19 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                       >
                         <Plus className="h-4 w-4" strokeWidth={2} />
                         <span>เพิ่มอีกชิ้น</span>
+                      </button>
+                    )}
+                    {autoStatus === 'skipped_gate' && gateReason === 'unchanged' && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          scannerRef.current?.scanNow();
+                        }}
+                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                      >
+                        <ScanText className="h-4 w-4" strokeWidth={2} />
+                        <span>อ่านซองนี้เลย</span>
                       </button>
                     )}
                   </div>
@@ -880,24 +1063,59 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         )}
       </div>
 
-      {/* Status Pill -> Camera Settings Sheet */}
-      <button
-        type="button"
-        onClick={() => setSettingsOpen(true)}
-        className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-white px-4 py-2 text-left shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#D31924]" strokeWidth={2} />
-          <span className="truncate text-[13px] font-semibold text-[#010101]">
-            {modeSummaryText}
-          </span>
+      {/* 1-Tap One UI Mode Segmented Pill + Settings Button (Zero extra taps to switch to Auto-Scan!) */}
+      <div className="flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-1 rounded-full bg-white p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => onScanModeChange('manual')}
+            className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+              scanMode === 'manual' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+            }`}
+          >
+            <Camera className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <span className="truncate">กดถ่ายเอง</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onScanModeChange('auto')}
+            className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+              scanMode === 'auto' ? 'bg-[#141416] text-white' : 'text-[#636366]'
+            }`}
+          >
+            <Layers className="h-4 w-4 shrink-0" strokeWidth={2} />
+            <span className="truncate">สแกนต่อเนื่อง</span>
+          </button>
         </div>
-        <span className="shrink-0 rounded-full bg-[#F1F3F6] px-3 py-1 text-xs font-semibold text-[#636366]">
-          ตั้งค่า
-        </span>
-      </button>
 
-      {/* Primary Pill Action Row (52px Shutter / Native Camera Fallback + Photo Upload) */}
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="ตั้งค่าการสแกน"
+          title={modeSummaryText}
+          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+        >
+          <SlidersHorizontal className="h-5 w-5 text-[#D31924]" strokeWidth={2} />
+        </button>
+      </div>
+
+      {/* Compact Auto-Scan Timing Summary Pill (1-tap opens settings to tune) */}
+      {scanMode === 'auto' && liveCameraSupported && (
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="flex min-h-[48px] w-full select-none items-center justify-between gap-2 rounded-full bg-[#F1F3F6] px-4 py-2 text-left transition duration-200 active:scale-[0.98] active:bg-[#E6E6EA]"
+        >
+          <span className="truncate text-xs font-semibold text-[#636366]">
+            เตรียมตัว <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoStartDelay)}</span> วิ · อ่านทุก{' '}
+            <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoSeconds)}</span> วิ · หน่วงชิ้นละ{' '}
+            <span className="font-mono tabular-nums text-[#010101]">{formatSec(autoItemDelay)}</span> วิ
+          </span>
+          <span className="shrink-0 text-xs font-bold text-[#D31924]">ปรับเวลา</span>
+        </button>
+      )}
+
+      {/* Primary Pill Action Row (52px Shutter / Auto Pause+Stop / Native Camera Fallback + Photo Upload) */}
       <div className="flex items-stretch gap-2.5">
         {!liveCameraSupported ? (
           <label className="flex min-h-[52px] flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B]">
@@ -921,26 +1139,50 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               className="hidden"
             />
           </label>
+        ) : scanMode === 'auto' && autoRunning ? (
+          <>
+            <button
+              type="button"
+              onClick={handleToggleAutoPause}
+              className={`flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full px-4 py-3 text-[15px] font-bold transition duration-200 active:scale-[0.97] ${
+                autoPausedByUser
+                  ? 'bg-[#D31924] text-white active:bg-[#A9121B]'
+                  : 'bg-white text-[#010101] shadow-xs active:bg-[#F1F3F6]'
+              }`}
+            >
+              {autoPausedByUser ? (
+                <>
+                  <Play className="h-5 w-5 fill-current" strokeWidth={2} />
+                  <span>สแกนต่อ</span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-5 w-5" strokeWidth={2} />
+                  <span>พักชั่วคราว</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleAutoScan}
+              className="flex min-h-[52px] shrink-0 select-none items-center justify-center gap-2 rounded-full bg-[#141416] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#27272A]"
+            >
+              <Square className="h-4 w-4 fill-current" strokeWidth={2} />
+              <span>หยุด</span>
+            </button>
+          </>
         ) : scanMode === 'auto' ? (
           <button
             type="button"
             disabled={processingActive}
             onClick={handleToggleAutoScan}
-            className={`flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93] ${
-              autoRunning
-                ? 'bg-[#141416] active:bg-[#27272A]'
-                : 'bg-[#D31924] active:bg-[#A9121B]'
-            }`}
+            className="flex min-h-[52px] flex-1 select-none items-center justify-center gap-2 rounded-full bg-[#D31924] px-5 py-3 text-[15px] font-bold text-white transition duration-200 active:scale-[0.97] active:bg-[#A9121B] disabled:bg-[#E2E4E9] disabled:text-[#8E8E93]"
           >
             {processingActive ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" strokeWidth={2} />
                 <span>กำลังเตรียมกล้อง...</span>
-              </>
-            ) : autoRunning ? (
-              <>
-                <Square className="h-5 w-5 fill-current" strokeWidth={2} />
-                <span>หยุดสแกน</span>
               </>
             ) : (
               <>
@@ -1081,9 +1323,45 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   </div>
                 </div>
 
-                {/* ปรับเวลาต่อเนื่อง & เวลาหน่วงหลังเก็บแต่ละชิ้น (Samsung One UI Tactile Controls per design.md) */}
+                {/* ปรับเวลาเตรียมตัว + รอบการอ่านต่อเนื่อง & เวลาหน่วงหลังเก็บแต่ละชิ้น (Samsung One UI Tactile Controls per design.md) */}
                 {scanMode === 'auto' && (
                   <div className="space-y-3">
+                    {/* 0. เวลาเตรียมตัวก่อนเริ่ม */}
+                    <div className="space-y-2 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[13px] font-bold text-[#010101]">
+                            เวลาเตรียมตัวก่อนเริ่ม
+                          </div>
+                          <div className="text-[11px] text-[#636366]">
+                            นับถอยหลังหลังกดเริ่มสแกนต่อเนื่องก่อนอ่านซองแรก
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                          {autoStartDelay === 0 ? 'เริ่มทันที' : `${formatSec(autoStartDelay)} วิ`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {PREP_DELAY_PRESETS.map((sec) => {
+                          const active = autoStartDelay === sec;
+                          return (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => setAutoStartDelay(sec)}
+                              className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
+                                active
+                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
+                                  : 'bg-white text-[#636366]'
+                              }`}
+                            >
+                              {sec === 0 ? '0 วิ' : `${sec} วิ`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* 1. รอบการอ่านต่อเนื่อง */}
                     <div className="space-y-2.5 rounded-[20px] bg-[#F1F3F6] p-3.5">
                       <div className="flex items-center justify-between gap-2">

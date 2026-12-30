@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useAndroidBackGuard } from '../hooks/useAndroidBackGuard';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useRearCamera } from '../hooks/useRearCamera';
+import { captureCanvas, releaseCanvas, type CropRoi } from '../lib/ocr/imagePreprocess';
 import { playScanSuccessFeedback } from '../lib/ocrEngine';
 import { extractTrackingNumber } from '../lib/thaiParser';
 
@@ -26,11 +28,31 @@ interface NativeBarcodeDetector {
   ) => Promise<Array<{ rawValue: string }>>;
 }
 
+interface NativeBarcodeDetectorCtor {
+  new (options?: { formats?: string[] }): NativeBarcodeDetector;
+  getSupportedFormats?: () => Promise<string[]>;
+}
+
 declare global {
   interface Window {
-    BarcodeDetector?: new (options?: { formats?: string[] }) => NativeBarcodeDetector;
+    BarcodeDetector?: NativeBarcodeDetectorCtor;
   }
 }
+
+const WANTED_NATIVE_FORMATS = [
+  'code_128',
+  'code_39',
+  'code_93',
+  'ean_13',
+  'ean_8',
+  'itf',
+  'codabar',
+  'upc_a',
+  'qr_code',
+  'data_matrix',
+];
+
+const BARCODE_ROI: CropRoi = { x: 0.04, y: 0.16, w: 0.92, h: 0.68 };
 
 function normalizeScannedCode(raw: string): string {
   const tracking = extractTrackingNumber(raw);
@@ -44,102 +66,129 @@ function normalizeScannedCode(raw: string): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function acquireRearCameraStream(): Promise<MediaStream> {
-  const attempts: MediaStreamConstraints[] = [
-    {
-      audio: false,
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      },
-    },
-    { audio: false, video: { facingMode: 'environment' } },
-    { audio: false, video: true },
-  ];
-
-  let lastErr: unknown = null;
-  for (let i = 0; i < attempts.length; i++) {
-    try {
-      return await navigator.mediaDevices.getUserMedia(attempts[i]);
-    } catch (err) {
-      lastErr = err;
-      await sleep(280);
-    }
+async function createNativeDetectorIfSupported(): Promise<NativeBarcodeDetector | null> {
+  if (typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function') {
+    return null;
   }
-  throw lastErr;
+  try {
+    const Ctor = window.BarcodeDetector;
+    if (typeof Ctor.getSupportedFormats === 'function') {
+      const supported = await Ctor.getSupportedFormats();
+      const usable = WANTED_NATIVE_FORMATS.filter((f) => supported.includes(f));
+      if (usable.length === 0) return null;
+      return new Ctor({ formats: usable });
+    }
+    return new Ctor({ formats: WANTED_NATIVE_FORMATS });
+  } catch {
+    return null;
+  }
+}
+
+async function createZxingReader() {
+  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
+    import('@zxing/browser'),
+    import('@zxing/library'),
+  ]);
+  const hints = new Map();
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+    BarcodeFormat.CODE_128,
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.CODE_93,
+    BarcodeFormat.ITF,
+    BarcodeFormat.EAN_13,
+    BarcodeFormat.EAN_8,
+    BarcodeFormat.CODABAR,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.QR_CODE,
+    BarcodeFormat.DATA_MATRIX,
+    BarcodeFormat.PDF_417,
+  ]);
+  hints.set(DecodeHintType.TRY_HARDER, true);
+  return new BrowserMultiFormatReader(hints);
+}
+
+function drawResizedCanvas(
+  source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
+  roi?: CropRoi,
+  maxSide = 1280,
+): HTMLCanvasElement {
+  const raw = captureCanvas(source, roi);
+  const longest = Math.max(raw.width, raw.height);
+  if (longest <= maxSide) return raw;
+  const scale = maxSide / longest;
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(raw.width * scale));
+  out.height = Math.max(1, Math.round(raw.height * scale));
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(raw, 0, 0, out.width, out.height);
+  }
+  releaseCanvas(raw);
+  return out;
+}
+
+function rotateCanvas90(src: HTMLCanvasElement): HTMLCanvasElement {
+  const out = document.createElement('canvas');
+  out.width = src.height;
+  out.height = src.width;
+  const ctx = out.getContext('2d');
+  if (ctx) {
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(src, -src.width / 2, -src.height / 2);
+  }
+  return out;
 }
 
 export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   onDetected,
   onClose,
 }) => {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const detectedRef = useRef(false);
+  const {
+    videoRef,
+    cameraActive,
+    cameraError,
+    torchOn,
+    torchUnavailable,
+    toggleTorch,
+    triggerRefocus,
+    startCamera,
+    stopCamera,
+  } = useRearCamera();
 
-  const [cameraReady, setCameraReady] = useState(false);
-  const [torchOn, setTorchOn] = useState(false);
-  const [torchUnavailable, setTorchUnavailable] = useState(false);
-  const [torchHint, setTorchHint] = useState('');
+  const detectedRef = useRef(false);
   const [starting, setStarting] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [localError, setLocalError] = useState('');
+  const [torchHint, setTorchHint] = useState('');
+  const [focusPulse, setFocusPulse] = useState(false);
   const [matchedCode, setMatchedCode] = useState('');
   const [retryCount, setRetryCount] = useState(0);
 
-  const stopAll = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setTorchOn(false);
-    setTorchUnavailable(false);
-    setTorchHint('');
-    setCameraReady(false);
-  }, []);
-
   const handleClose = useCallback(() => {
-    stopAll();
+    stopCamera();
     onClose();
-  }, [onClose, stopAll]);
+  }, [onClose, stopCamera]);
 
   useAndroidBackGuard(true, handleClose);
   useBodyScrollLock(true);
 
-  const toggleTorch = useCallback(async () => {
-    const track = streamRef.current?.getVideoTracks()[0];
-    if (!track) return;
-    const next = !torchOn;
-    const caps = track.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
-    const hasCap = Boolean(caps?.torch);
-
-    const tryApply = async (constraints: MediaTrackConstraints) => {
-      try {
-        await track.applyConstraints(constraints);
-        const settings = track.getSettings?.() as (MediaTrackSettings & { torch?: boolean }) | undefined;
-        return settings?.torch === next || (hasCap && settings?.torch === undefined);
-      } catch {
-        return false;
-      }
-    };
-
-    const ok =
-      (await tryApply({ advanced: [{ torch: next } as MediaTrackConstraintSet] })) ||
-      (await tryApply({ torch: next } as MediaTrackConstraints));
-
-    if (ok) {
-      setTorchOn(next);
-      setTorchUnavailable(false);
-      setTorchHint('');
+  const handleToggleFlash = useCallback(async () => {
+    const res = await toggleTorch();
+    if (!res.ok && res.reason) {
+      setTorchHint(res.reason);
     } else {
-      setTorchOn(false);
-      setTorchUnavailable(true);
-      setTorchHint('เลนส์กล้องหรือเบราว์เซอร์นี้ไม่รองรับเปิดไฟฉายจากเว็บ');
+      setTorchHint('');
     }
-  }, [torchOn]);
+  }, [toggleTorch]);
+
+  const handleRefocusTap = useCallback(async () => {
+    if (!cameraActive || matchedCode) return;
+    setFocusPulse(true);
+    await triggerRefocus();
+    window.setTimeout(() => setFocusPulse(false), 380);
+  }, [cameraActive, matchedCode, triggerRefocus]);
 
   const handleSuccess = useCallback(
     (rawValue: string) => {
@@ -150,150 +199,119 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       detectedRef.current = true;
       setMatchedCode(code);
       playScanSuccessFeedback();
-      setTimeout(() => {
-        stopAll();
+      window.setTimeout(() => {
+        stopCamera();
         onDetected(code);
-      }, 550);
+      }, 500);
     },
-    [onDetected, stopAll],
+    [onDetected, stopCamera],
   );
 
+  // Open primary rear camera cleanly after CameraScanner finishes releasing Android Camera2 hardware
   useEffect(() => {
     let active = true;
-    let scanTimer: number | null = null;
-    let zxingStop: (() => void) | null = null;
 
-    async function startScanner() {
+    async function bootCamera() {
       setStarting(true);
-      setErrorMsg('');
-
-      await sleep(220);
+      setLocalError('');
+      // Wait briefly for Android Camera2 release from parent CameraScanner
+      await sleep(320);
       if (!active) return;
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (active) {
-          setErrorMsg(
-            typeof window !== 'undefined' && !window.isSecureContext
-              ? 'กล้องสดต้องเปิดผ่าน HTTPS — ใช้ปุ่มเลือกรูปบาร์โค้ดด้านล่างถ่ายได้เลย'
-              : 'อุปกรณ์ไม่รองรับกล้องสด ใช้ปุ่มเลือกรูปด้านล่างแทนได้',
-          );
-          setStarting(false);
-        }
-        return;
+      let ok = await startCamera();
+      if (!ok && active) {
+        await sleep(320);
+        if (!active) return;
+        ok = await startCamera();
       }
-
-      try {
-        const stream = await acquireRearCameraStream();
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-        setCameraReady(true);
+      if (active) {
         setStarting(false);
-
-        if (typeof window !== 'undefined' && typeof window.BarcodeDetector === 'function') {
-          try {
-            const detector = new window.BarcodeDetector({
-              formats: ['code_128', 'code_39', 'code_93', 'ean_13', 'itf', 'qr_code'],
-            });
-
-            const loop = async () => {
-              if (!active || detectedRef.current) return;
-              const video = videoRef.current;
-              if (video && video.readyState >= 2) {
-                try {
-                  const found = await detector.detect(video);
-                  if (found && found.length > 0 && found[0].rawValue) {
-                    handleSuccess(found[0].rawValue);
-                    return;
-                  }
-                } catch {
-                  // ignore frame decode error
-                }
-              }
-              scanTimer = window.setTimeout(loop, 180);
-            };
-            loop();
-            return;
-          } catch {
-            // Fall through to ZXing
-          }
-        }
-
-        const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] =
-          await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
-        if (!active || !videoRef.current) return;
-
-        const hints = new Map();
-        hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-          BarcodeFormat.CODE_128,
-          BarcodeFormat.CODE_39,
-          BarcodeFormat.CODE_93,
-          BarcodeFormat.ITF,
-          BarcodeFormat.EAN_13,
-          BarcodeFormat.QR_CODE,
-        ]);
-        hints.set(DecodeHintType.TRY_HARDER, true);
-
-        const reader = new BrowserMultiFormatReader(hints, {
-          delayBetweenScanAttempts: 200,
-        });
-
-        const controls = await reader.decodeFromStream(stream, videoRef.current, (result) => {
-          if (!active || detectedRef.current) return;
-          if (result) {
-            const text = result.getText();
-            if (text) handleSuccess(text);
-          }
-        });
-
-        if (!active) {
-          controls.stop();
-          return;
-        }
-        zxingStop = () => controls.stop();
-      } catch (err) {
-        if (active) {
-          const errName = err instanceof Error ? err.name : '';
-          setErrorMsg(
-            errName === 'NotAllowedError'
-              ? 'ไม่ได้รับอนุญาตใช้กล้อง กรุณาอนุญาตหรือเลือกรูปด้านล่าง'
-              : 'เปิดกล้องไม่สำเร็จ กดลองใหม่หรือเลือกรูปบาร์โค้ดแทน',
-          );
-          setStarting(false);
-        }
       }
     }
 
-    startScanner();
+    void bootCamera();
+    return () => {
+      active = false;
+      stopCamera();
+    };
+  }, [startCamera, stopCamera, retryCount]);
+
+  // Unified Dual-Engine Canvas Barcode Loop (reads live videoRef so lens-switch for torch NEVER breaks scanning!)
+  useEffect(() => {
+    if (!cameraActive || matchedCode) return;
+
+    let active = true;
+    let timerId: number | null = null;
+    let tickCount = 0;
+
+    async function runLoop() {
+      const [nativeDetector, zxingReader] = await Promise.all([
+        createNativeDetectorIfSupported(),
+        createZxingReader().catch(() => null),
+      ]);
+      if (!active) return;
+
+      const step = async () => {
+        if (!active || detectedRef.current) return;
+        const video = videoRef.current;
+        if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+          tickCount++;
+          // Alternate focused reticle ROI (fast, high detail for 1D Code 128) with full-frame every 3rd tick
+          const useRoi = tickCount % 3 !== 0;
+          const frameCanvas = drawResizedCanvas(video, useRoi ? BARCODE_ROI : undefined, 1280);
+          try {
+            // Engine 1: Native BarcodeDetector (ultra-fast when supported on Android Chrome)
+            if (nativeDetector) {
+              try {
+                const found = await nativeDetector.detect(frameCanvas);
+                if (found && found.length > 0 && found[0].rawValue) {
+                  handleSuccess(found[0].rawValue);
+                  return;
+                }
+              } catch {
+                // fall through to ZXing
+              }
+            }
+
+            // Engine 2: ZXing BrowserMultiFormatReader on cropped ROI canvas (catches thermal 1D Code 128 reliably)
+            if (zxingReader && !detectedRef.current) {
+              try {
+                const res = zxingReader.decodeFromCanvas(frameCanvas);
+                const text = res?.getText();
+                if (text) {
+                  handleSuccess(text);
+                  return;
+                }
+              } catch {
+                // NotFoundException is normal when no barcode in frame
+              }
+            }
+          } finally {
+            releaseCanvas(frameCanvas);
+          }
+        }
+        if (active && !detectedRef.current) {
+          timerId = window.setTimeout(step, 170);
+        }
+      };
+
+      void step();
+    }
+
+    void runLoop();
 
     return () => {
       active = false;
-      if (scanTimer !== null) window.clearTimeout(scanTimer);
-      if (zxingStop) {
-        try {
-          zxingStop();
-        } catch {
-          // ignore
-        }
-      }
-      stopAll();
+      if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [handleSuccess, stopAll, retryCount]);
+  }, [cameraActive, matchedCode, handleSuccess, videoRef]);
 
   const handlePhotoDecode = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
-    setErrorMsg('');
+    setLocalError('');
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -303,48 +321,62 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         el.src = url;
       });
 
-      if (typeof window !== 'undefined' && typeof window.BarcodeDetector === 'function') {
+      const [nativeDetector, zxingReader] = await Promise.all([
+        createNativeDetectorIfSupported(),
+        createZxingReader().catch(() => null),
+      ]);
+
+      const attempts: Array<() => HTMLCanvasElement> = [
+        () => drawResizedCanvas(img, undefined, 1600),
+        () => drawResizedCanvas(img, BARCODE_ROI, 1400),
+        () => {
+          const base = drawResizedCanvas(img, undefined, 1400);
+          const rot = rotateCanvas90(base);
+          releaseCanvas(base);
+          return rot;
+        },
+      ];
+
+      for (const makeCanvas of attempts) {
+        const c = makeCanvas();
         try {
-          const detector = new window.BarcodeDetector({
-            formats: ['code_128', 'code_39', 'code_93', 'ean_13', 'itf', 'qr_code'],
-          });
-          const found = await detector.detect(img);
-          if (found && found.length > 0 && found[0].rawValue) {
-            handleSuccess(found[0].rawValue);
-            return;
+          if (nativeDetector) {
+            try {
+              const found = await nativeDetector.detect(c);
+              if (found && found.length > 0 && found[0].rawValue) {
+                handleSuccess(found[0].rawValue);
+                return;
+              }
+            } catch {
+              // continue to ZXing
+            }
           }
-        } catch {
-          // fallback to ZXing
+          if (zxingReader) {
+            try {
+              const res = zxingReader.decodeFromCanvas(c);
+              if (res?.getText()) {
+                handleSuccess(res.getText());
+                return;
+              }
+            } catch {
+              // try next crop/rotation
+            }
+          }
+        } finally {
+          releaseCanvas(c);
         }
       }
 
-      const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
-        import('@zxing/browser'),
-        import('@zxing/library'),
-      ]);
-      const hints = new Map();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-        BarcodeFormat.CODE_93,
-        BarcodeFormat.ITF,
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.QR_CODE,
-      ]);
-      hints.set(DecodeHintType.TRY_HARDER, true);
-      const reader = new BrowserMultiFormatReader(hints);
-      const res = await reader.decodeFromImageElement(img);
-      if (res?.getText()) {
-        handleSuccess(res.getText());
-        return;
-      }
-      setErrorMsg('ไม่พบบาร์โค้ดหรือ QR Code ในรูปนี้');
+      setLocalError('ไม่พบบาร์โค้ดหรือ QR Code ในรูปนี้ ลองถ่ายใกล้ขึ้นให้เส้นคมชัด');
     } catch {
-      setErrorMsg('ไม่พบบาร์โค้ดหรือ QR Code ในรูปนี้');
+      setLocalError('ไม่พบบาร์โค้ดหรือ QR Code ในรูปนี้');
     } finally {
       URL.revokeObjectURL(url);
     }
   };
+
+  const displayError = localError || cameraError;
+  const reticleBorder = focusPulse ? 'border-[#F59E0B]' : 'border-white';
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#010101]/55 sm:items-center sm:p-4">
@@ -369,37 +401,51 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         <div className="scroll-touch flex-1 px-4 pb-3">
-          <div className="relative aspect-[4/3] max-h-[46dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]">
+          <div
+            onClick={handleRefocusTap}
+            className="relative aspect-[4/3] max-h-[46dvh] w-full overflow-hidden rounded-[22px] bg-[#141416]"
+          >
             <video
               ref={videoRef}
               playsInline
               muted
-              className={`absolute inset-0 h-full w-full object-cover ${cameraReady ? 'opacity-100' : 'opacity-0'}`}
+              className={`absolute inset-0 h-full w-full object-cover ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
             />
 
-            {starting && !errorMsg && (
+            {starting && !displayError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-zinc-300">
                 <Loader2 className="h-6 w-6 animate-spin text-[#D31924]" strokeWidth={2} />
                 <span>กำลังเปิดกล้อง...</span>
               </div>
             )}
 
-            {cameraReady && !matchedCode && (
+            {cameraActive && !matchedCode && (
               <>
                 <div
-                  className="pointer-events-none absolute inset-x-[8%] inset-y-[22%] overflow-hidden rounded-[16px]"
+                  className="pointer-events-none absolute inset-x-[6%] inset-y-[20%] overflow-hidden rounded-[16px]"
                   style={{ boxShadow: '0 0 0 9999px rgba(20, 20, 22, 0.55)' }}
                 >
-                  <span className="reticle-corner absolute left-0 top-0 h-5 w-5 rounded-tl-xl border-l-[3px] border-t-[3px] border-white" />
-                  <span className="reticle-corner absolute right-0 top-0 h-5 w-5 rounded-tr-xl border-r-[3px] border-t-[3px] border-white" />
-                  <span className="reticle-corner absolute bottom-0 left-0 h-5 w-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-white" />
-                  <span className="reticle-corner absolute bottom-0 right-0 h-5 w-5 rounded-br-xl border-b-[3px] border-r-[3px] border-white" />
+                  <span
+                    className={`reticle-corner absolute left-0 top-0 h-5 w-5 rounded-tl-xl border-l-[3px] border-t-[3px] ${reticleBorder}`}
+                  />
+                  <span
+                    className={`reticle-corner absolute right-0 top-0 h-5 w-5 rounded-tr-xl border-r-[3px] border-t-[3px] ${reticleBorder}`}
+                  />
+                  <span
+                    className={`reticle-corner absolute bottom-0 left-0 h-5 w-5 rounded-bl-xl border-b-[3px] border-l-[3px] ${reticleBorder}`}
+                  />
+                  <span
+                    className={`reticle-corner absolute bottom-0 right-0 h-5 w-5 rounded-br-xl border-b-[3px] border-r-[3px] ${reticleBorder}`}
+                  />
                   <div className="animate-scan-beam absolute inset-x-2 top-0 h-[2px] bg-[#D31924]" />
                 </div>
 
                 <button
                   type="button"
-                  onClick={toggleTorch}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleToggleFlash();
+                  }}
                   aria-label={torchOn ? 'ปิดแฟลช' : 'เปิดแฟลช'}
                   aria-pressed={torchOn}
                   className={`absolute right-3 top-3 z-20 flex h-12 w-12 select-none items-center justify-center rounded-full transition duration-200 active:scale-[0.97] ${
@@ -419,12 +465,18 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               </>
             )}
 
-            {errorMsg && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center text-xs text-white">
-                <div>{errorMsg}</div>
+            {displayError && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#141416]/85 p-5 text-center text-xs text-white"
+              >
+                <div className="max-w-xs leading-relaxed">{displayError}</div>
                 <button
                   type="button"
-                  onClick={() => setRetryCount((c) => c + 1)}
+                  onClick={() => {
+                    setLocalError('');
+                    setRetryCount((c) => c + 1);
+                  }}
                   className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#D31924] px-5 py-2.5 text-xs font-semibold text-white active:scale-[0.97] active:bg-[#A9121B]"
                 >
                   <RefreshCw className="h-4 w-4" strokeWidth={2} />
@@ -449,7 +501,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E6E6EA] bg-white px-5 pt-2.5 pb-safe">
           <span className="text-xs text-[#8E8E93]">
-            {torchHint || 'ส่องไปที่บาร์โค้ดหรือ QR บนซอง'}
+            {torchHint || 'ส่องบาร์โค้ด/QR ในกรอบ หรือแตะจอเพื่อโฟกัส'}
           </span>
           <label className="inline-flex min-h-[48px] cursor-pointer select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]">
             <ImagePlus className="h-4 w-4 text-[#636366]" strokeWidth={2} />

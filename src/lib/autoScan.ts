@@ -18,6 +18,7 @@ export interface ReceiverFields {
 }
 
 export type AutoStatus =
+  | 'preparing'
   | 'reading'
   | 'waiting'
   | 'cooldown'
@@ -41,8 +42,12 @@ export interface AutoScanOptions<
 > {
   /** ตรวจคุณภาพเฟรมก่อนยิง OCR (<15ms) หากคืน ok=false จะข้าม OCR */
   checkFrame?: () => AutoFrameCheck;
-  /** เรียกเมื่อเก็บซองใหม่หรืออัปเกรดซองเดิมสำเร็จ เพื่อบันทึก thumbnail ขาวดำไว้เทียบ Scene-Change */
+  /** เรียกเมื่อเก็บซองเดิมซ้ำหรือพักตรวจซองเดิม เพื่อบันทึก thumbnail ขาวดำไว้เทียบ Scene-Change */
   onSceneAccepted?: () => void;
+  /** เรียกเมื่อจบเวลาหน่วงเปลี่ยนซองหรือเริ่มต่อจาก pause เพื่อล้าง scene เก่าและพร้อมอ่านซองใหม่ทันที */
+  onResetScene?: () => void;
+  /** เรียกเมื่ออ่านไม่ชัดติดกันหลายรอบ เพื่อให้กล้องโฟกัสใหม่อัตโนมัติ */
+  onNeedRefocus?: () => void;
   /** อ่าน 1 ครั้ง คืน null เมื่อไม่พบจ่าหน้า */
   read: () => Promise<P | null>;
   /** รายการล่าสุดทั้งหมด (ต้องเป็นค่าปัจจุบันเสมอ ใน React ให้อ่านจาก ref) */
@@ -61,12 +66,15 @@ export interface AutoScanOptions<
       gateReason?: FrameGateReason;
       gateHint?: string;
       cooldownRemainingMs?: number;
+      cooldownTotalMs?: number;
     },
   ) => void;
   /** รอบการอ่านต่อเนื่อง (วินาที) */
   seconds: number;
   /** เวลาหน่วงพักเปลี่ยนซองหลังจากเก็บแต่ละชิ้นสำเร็จ (วินาที) */
   itemDelaySeconds: number;
+  /** เวลาหน่วงเตรียมตัวก่อนเริ่มอ่านซองแรกหลังกดเริ่มสแกนต่อเนื่อง (วินาที, ค่าเริ่มต้น 5 วิ) */
+  startDelaySeconds?: number;
 }
 
 const KEYS = [
@@ -107,21 +115,35 @@ function validTracking(s: string): boolean {
   return Number(m[2]) === (n === 10 ? 0 : n === 11 ? 5 : n);
 }
 
+const houseNo = (s: string) => s.trim().match(/^(\d+(?:\/\d+)?)/)?.[1] || '';
+
 /** เป็นซองเดียวกันไหม near = เทียบกับซองที่เพิ่งเก็บ ซึ่งน่าจะยังค้างอยู่หน้ากล้อง จึงผ่อนเกณฑ์กว่า */
 export function sameEnvelope(a: ReceiverFields, b: ReceiverFields, near = false): boolean {
   if (validTracking(a.tracking_number) && validTracking(b.tracking_number)) {
     return a.tracking_number === b.tracking_number;
   }
+  const telA = /^0\d{8,9}$/.test(a.receiver_telephone) ? a.receiver_telephone : '';
+  const telB = /^0\d{8,9}$/.test(b.receiver_telephone) ? b.receiver_telephone : '';
+  if (telA && telB && telA !== telB) {
+    return false;
+  }
   if (a.receiver_postalcode && b.receiver_postalcode && a.receiver_postalcode !== b.receiver_postalcode) {
     return false;
   }
-  const min = near ? 0.5 : 0.75;
+  const min = near ? 0.68 : 0.78;
   const nameA = flat(a.receiver_name), nameB = flat(b.receiver_name);
   const addrA = flat(a.receiver_address), addrB = flat(b.receiver_address);
+  const hA = houseNo(a.receiver_address), hB = houseNo(b.receiver_address);
+  if (hA && hB && hA !== hB) {
+    // บ้านเลขที่ต่างกัน (เช่น 12 กับ 15 ในรหัสไปรษณีย์เดียวกัน) ห้ามเหมาว่าเป็นซองเดิม ยกเว้นชื่อผู้รับเหมือนกันเกือบ 100%
+    if (!nameA || !nameB || alike(a.receiver_name, b.receiver_name) < 0.88) {
+      return false;
+    }
+  }
   if (nameA && nameB && addrA && addrB) {
     return alike(a.receiver_name, b.receiver_name) >= min && alike(a.receiver_address, b.receiver_address) >= min;
   }
-  if (a.receiver_telephone && b.receiver_telephone && a.receiver_telephone === b.receiver_telephone) {
+  if (telA && telB && telA === telB) {
     return true;
   }
   if (nameA && nameB) return alike(a.receiver_name, b.receiver_name) >= min;
@@ -136,13 +158,14 @@ export function sameEnvelope(a: ReceiverFields, b: ReceiverFields, near = false)
  */
 export function goodEnough(p: ReceiverFields): boolean {
   const hasRegion = Boolean(p.receiver_postalcode && (p.receiver_province_city || p.receiver_district_state));
+  const hasZip = p.receiver_postalcode.trim().length >= 4;
   const hasName = flat(p.receiver_name).length >= 2;
   const hasAddr = p.receiver_address.trim().length >= 2;
   const hasPhone = /^0\d{8,9}$/.test(p.receiver_telephone);
   const detailCount = (hasName ? 1 : 0) + (hasAddr ? 1 : 0) + (hasPhone ? 1 : 0);
   if (hasRegion && detailCount >= 2) return true;
-  // กรณีไม่มีรหัสไปรษณีย์ แต่มีครบ ชื่อ + เบอร์โทร + ที่อยู่
-  if (hasName && hasAddr && hasPhone) return true;
+  // กรณีไม่มีจังหวัด/อำเภอไทย (เช่น จ่าหน้าอังกฤษต่างประเทศ หรือรหัสไปรษณีย์ยังรอเลือกตำบล) แต่มีชื่อ + ที่อยู่ + เบอร์หรือรหัสไปรษณีย์
+  if (hasName && hasAddr && (hasPhone || hasZip)) return true;
   return false;
 }
 
@@ -158,9 +181,10 @@ export function createAutoScanner<
   P extends ReceiverFields,
   T extends ReceiverFields & { id: string; reviewed?: boolean },
 >(opt: AutoScanOptions<P, T>) {
-  let on = false, paused = false, busy = false;
+  let on = false, paused = false, busy = false, inCooldown = false;
   let seconds = Math.max(0.5, opt.seconds);
   let itemDelaySeconds = Math.max(0, opt.itemDelaySeconds);
+  let startDelaySeconds = Math.max(0, opt.startDelaySeconds ?? 5);
   let misses = 0, run = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cooldownTimer: ReturnType<typeof setInterval> | undefined;
@@ -170,63 +194,86 @@ export function createAutoScanner<
 
   const clearTimers = () => {
     clearTimeout(timer);
+    timer = undefined;
     clearInterval(cooldownTimer);
     cooldownTimer = undefined;
+    inCooldown = false;
   };
 
   const untouched = (item: T, seen: P) => item.reviewed === false && KEYS.every((k) => item[k] === seen[k]);
 
-  function startCooldown(durationMs: number, mine: number) {
+  function startCountdown(kind: 'preparing' | 'cooldown', durationMs: number, mine: number) {
     clearTimers();
     if (durationMs <= 0) {
-      plan(Math.max(300, seconds * 1000));
+      opt.onResetScene?.();
+      plan(0);
       return;
     }
+    inCooldown = true;
     cooldownUntil = Date.now() + durationMs;
-    opt.onStatus('cooldown', { misses, cooldownRemainingMs: durationMs });
+    opt.onStatus(kind, { misses, cooldownRemainingMs: durationMs, cooldownTotalMs: durationMs });
     cooldownTimer = setInterval(() => {
       if (!on || paused || mine !== run) {
         clearInterval(cooldownTimer);
         cooldownTimer = undefined;
+        inCooldown = false;
         return;
       }
       const rem = cooldownUntil - Date.now();
       if (rem <= 0) {
         clearInterval(cooldownTimer);
         cooldownTimer = undefined;
+        inCooldown = false;
+        // เมื่อครบเวลาหน่วง (เตรียมตัว หรือ เปลี่ยนซอง) ให้รีเซ็ต Scene Gate ทันทีเพื่อให้พร้อมอ่านซองใหม่ไม่ค้าง 'unchanged'
+        opt.onResetScene?.();
         plan(0);
       } else {
-        opt.onStatus('cooldown', { misses, cooldownRemainingMs: rem });
+        opt.onStatus(kind, { misses, cooldownRemainingMs: rem, cooldownTotalMs: durationMs });
       }
-    }, 200);
+    }, 100);
+  }
+
+  function startCooldown(durationMs: number, mine: number) {
+    startCountdown('cooldown', durationMs, mine);
   }
 
   const add = (parsed: P, mine: number) => {
     last = { id: opt.onAdd(parsed), seen: parsed };
     blocked = null;
-    opt.onSceneAccepted?.();
     opt.onStatus('added', { parsed, misses });
     if (on && !paused && itemDelaySeconds > 0) {
-      // แสดงสถานะ 'added' ชัดเจน 700ms แล้วเริ่มนับถอยหลังเวลาหน่วงเปลี่ยนซอง
-      const delayMs = Math.round(itemDelaySeconds * 1000);
+      // แสดงสถานะ 'added' ชัดเจนไม่เกิน 700ms แล้วนับถอยหลังเวลาหน่วงที่เหลือ (รวมเวลาหน่วงตรงตามที่ผู้ใช้ตั้งไว้)
+      const totalDelayMs = Math.round(itemDelaySeconds * 1000);
+      const bannerMs = Math.min(700, totalDelayMs);
+      const remainingMs = Math.max(0, totalDelayMs - bannerMs);
+      inCooldown = true;
       timer = setTimeout(() => {
         if (on && !paused && mine === run) {
-          startCooldown(delayMs, mine);
+          if (remainingMs > 0) {
+            startCooldown(remainingMs, mine);
+          } else {
+            inCooldown = false;
+            opt.onResetScene?.();
+            plan(0);
+          }
         }
-      }, Math.min(700, delayMs));
+      }, bannerMs);
       return true;
     }
+    opt.onSceneAccepted?.();
     return false;
   };
 
   function decide(parsed: P | null, mine: number): boolean {
     if (!parsed) {
-      misses = 0;
+      misses++;
+      if (misses === 2 || misses === 5) opt.onNeedRefocus?.();
       opt.onStatus('empty', { misses });
       return false;
     }
     if (!goodEnough(parsed)) {
       misses++;
+      if (misses === 2 || misses === 5) opt.onNeedRefocus?.();
       opt.onStatus('unclear', { parsed, misses });
       return false;
     }
@@ -309,7 +356,11 @@ export function createAutoScanner<
       paused = false;
       run++;
       misses = 0;
-      plan(0);
+      if (startDelaySeconds > 0) {
+        startCountdown('preparing', Math.round(startDelaySeconds * 1000), run);
+      } else {
+        plan(0);
+      }
     },
     stop() {
       on = false;
@@ -327,21 +378,34 @@ export function createAutoScanner<
     resume() {
       if (!on || !paused) return;
       paused = false;
-      const waitMs = Math.max(500, Math.round((itemDelaySeconds > 0 ? itemDelaySeconds : seconds) * 1000));
-      plan(waitMs);
+      inCooldown = false;
+      opt.onResetScene?.();
+      plan(350);
+    },
+    scanNow() {
+      if (!on || paused || busy) return;
+      clearTimers();
+      opt.onResetScene?.();
+      plan(0);
     },
     setSeconds(n: number) {
       seconds = Math.max(0.5, n);
-      if (on && !busy && !cooldownTimer) plan(Math.round(seconds * 1000));
+      if (on && !busy && !inCooldown && !cooldownTimer) plan(Math.round(seconds * 1000));
     },
     setItemDelaySeconds(n: number) {
       itemDelaySeconds = Math.max(0, n);
+    },
+    setStartDelaySeconds(n: number) {
+      startDelaySeconds = Math.max(0, n);
     },
     addAnyway() {
       if (blocked) add(blocked, run);
     },
     get running() {
       return on;
+    },
+    get paused() {
+      return paused;
     },
   };
 }
