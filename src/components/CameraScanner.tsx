@@ -24,10 +24,13 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useRearCamera } from '../hooks/useRearCamera';
 import { createAutoScanner, type AutoStatus } from '../lib/autoScan';
 import {
+  clearOcrMemory,
+  createFrameGate,
   playScanSuccessFeedback,
   scanReceiverFromSource,
   warmUpOcr,
   type CropRoi,
+  type FrameGateReason,
 } from '../lib/ocrEngine';
 import type {
   AutoScanSeconds,
@@ -107,6 +110,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     torchSupported,
     torchOn,
     toggleTorch,
+    zoomSupported,
+    zoomLevel,
+    cycleZoom,
     startCamera,
     stopCamera,
   } = useRearCamera({
@@ -125,6 +131,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const [autoMisses, setAutoMisses] = useState(0);
   const [autoBannerName, setAutoBannerName] = useState('');
   const [autoAddedOrder, setAutoAddedOrder] = useState(0);
+  const [gateHint, setGateHint] = useState('');
+  const [gateReason, setGateReason] = useState<FrameGateReason | null>(null);
+  const [photoPrivacyTip, setPhotoPrivacyTip] = useState(false);
 
   const [showCheckmark, setShowCheckmark] = useState(false);
   const [lastScanned, setLastScanned] = useState<ParsedLabelResult | null>(null);
@@ -200,6 +209,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     triggerSuccessVisual,
   ]);
 
+  const frameGateRef = useRef<ReturnType<typeof createFrameGate> | null>(null);
+  if (!frameGateRef.current) {
+    frameGateRef.current = createFrameGate();
+  }
+
   const scannerRef = useRef<ReturnType<
     typeof createAutoScanner<ParsedLabelResult, ShipmentItem>
   > | null>(null);
@@ -207,10 +221,20 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   if (!scannerRef.current) {
     scannerRef.current = createAutoScanner<ParsedLabelResult, ShipmentItem>({
       seconds: autoSeconds,
+      checkFrame: () => {
+        const video = videoRef.current;
+        if (!video || video.videoWidth === 0) {
+          return { ok: false, reason: 'blur', hint: 'กำลังรอสัญญาณกล้อง...' };
+        }
+        return frameGateRef.current!.evaluate(video, ROI);
+      },
+      onSceneAccepted: () => {
+        frameGateRef.current?.markAccepted();
+      },
       read: async () => {
         const video = videoRef.current;
         if (!video || video.videoWidth === 0) return null;
-        const res = await scanReceiverFromSource(video, ROI);
+        const res = await scanReceiverFromSource(video, ROI, undefined, { useBurst: false });
         return res.valid ? res.parsed : null;
       },
       getItems: () => callbacksRef.current.getLatestItems(),
@@ -225,6 +249,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       onStatus: (status, info) => {
         setAutoStatus(status);
         setAutoMisses(info.misses);
+        if (status === 'skipped_gate') {
+          setGateReason(info.gateReason ?? null);
+          setGateHint(info.gateHint || '');
+        } else {
+          setGateReason(null);
+          setGateHint('');
+        }
         if (status === 'added' && info.parsed) {
           const countNow = callbacksRef.current.getLatestItems().length;
           setAutoAddedOrder(countNow);
@@ -244,9 +275,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
   const stopAutoScanner = useCallback(() => {
     scannerRef.current?.stop();
+    frameGateRef.current?.clear();
     setAutoRunning(false);
     setAutoStatus('waiting');
     setAutoMisses(0);
+    setGateReason(null);
+    setGateHint('');
     releaseWakeLock();
   }, [releaseWakeLock]);
 
@@ -292,6 +326,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   useEffect(() => {
     return () => {
       scannerRef.current?.stop();
+      frameGateRef.current?.clear();
+      void clearOcrMemory();
       releaseWakeLock();
     };
   }, [releaseWakeLock]);
@@ -374,13 +410,18 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     await waitForBrowserPaint();
 
     try {
-      const result = await scanReceiverFromSource(video, ROI, (status, progress) => {
-        setOcrStatus(status);
-        setOcrProgress(Math.round(progress * 100));
-      });
+      const result = await scanReceiverFromSource(
+        video,
+        ROI,
+        (status, progress) => {
+          setOcrStatus(status);
+          setOcrProgress(Math.round(progress * 100));
+        },
+        { useBurst: true },
+      );
 
       if (!result.valid) {
-        setScanHint('ยังไม่พบข้อความที่อยู่ชัดเจน ขยับซองแล้วลองใหม่');
+        setScanHint(result.qualityHint || 'ยังไม่พบข้อความที่อยู่ชัดเจน ขยับซองแล้วลองใหม่');
         return;
       }
 
@@ -446,6 +487,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           playScanSuccessFeedback();
         }
         onPhotoBatchParsed(parsedBatch);
+        setPhotoPrivacyTip(true);
         setScanHint(`อ่านสำเร็จ ${parsedBatch.length}/${files.length} รูป`);
       } else {
         setScanHint('ไม่พบข้อความที่อยู่ชัดเจนในรูปที่เลือก');
@@ -509,6 +551,21 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           icon: 'none' as const,
           title: 'ยังอ่านไม่ชัด ขยับซองให้เต็มกรอบ',
           sub: autoMisses >= 3 ? 'ลองเปิดไฟฉาย หรือเลือกกดถ่ายเอง' : '',
+        };
+      case 'skipped_gate':
+        if (gateReason === 'unchanged') {
+          return {
+            cls: 'bg-[#141416]/85 ring-1 ring-[#22C55E] text-white',
+            icon: 'check' as const,
+            title: 'ซองนี้เก็บแล้ว เปลี่ยนซองถัดไปได้เลย',
+            sub: 'พัก OCR อัตโนมัติเพื่อประหยัดแบตจนกว่าจะเปลี่ยนซอง',
+          };
+        }
+        return {
+          cls: 'bg-[#141416]/90 ring-1 ring-[#F59E0B] text-white',
+          icon: 'none' as const,
+          title: gateHint || 'ถือซองนิ่งอีกนิด',
+          sub: gateReason === 'glare' ? 'หลบแสงสะท้อนจากหน้าซอง' : '',
         };
       case 'error':
         return {
@@ -624,8 +681,19 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                 </span>
               </div>
 
-              {/* Top-Right HUD: Torch (48x48px circle) + Count Pill */}
+              {/* Top-Right HUD: Zoom + Torch (48x48px circle) + Count Pill */}
               <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+                {zoomSupported && (
+                  <button
+                    type="button"
+                    onClick={cycleZoom}
+                    aria-label="ปรับระยะซูมกล้อง"
+                    className="flex h-10 min-w-[44px] select-none items-center justify-center rounded-full bg-[#141416]/80 px-2.5 font-mono text-xs font-bold tabular-nums text-white transition duration-200 active:scale-[0.97]"
+                  >
+                    {zoomLevel.toFixed(zoomLevel === 1 ? 0 : 2).replace(/0$/, '')}×
+                  </button>
+                )}
+
                 {torchSupported && (
                   <button
                     type="button"
@@ -673,10 +741,14 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                         {autoStatusDisplay.sub}
                       </div>
                     )}
-                    {autoStatus === 'duplicate' && (
+                    {(autoStatus === 'duplicate' ||
+                      (autoStatus === 'skipped_gate' && gateReason === 'unchanged')) && (
                       <button
                         type="button"
-                        onClick={() => scannerRef.current?.addAnyway()}
+                        onClick={() => {
+                          frameGateRef.current?.resetScene();
+                          scannerRef.current?.addAnyway();
+                        }}
                         className="mt-2 inline-flex min-h-[40px] select-none items-center gap-1 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#010101] active:scale-[0.97]"
                       >
                         <Plus className="h-4 w-4" strokeWidth={2} />
@@ -890,6 +962,25 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           scanHint !== 'เปิดกล้องหลัง เล็งที่อยู่ในกรอบแล้วกดถ่าย' &&
           !(totalCount > 0 && scanHint.startsWith('อ่านสำเร็จ')))) && (
         <div className="px-2 text-xs text-[#636366]">{ocrStatus || scanHint}</div>
+      )}
+
+      {/* Privacy Hygiene Reminder for Photo Upload / HTTP Native Camera */}
+      {(photoPrivacyTip || !liveCameraSupported) && (
+        <div className="flex items-start justify-between gap-2 rounded-[16px] bg-[#FFFBEB] px-3.5 py-2.5 text-xs leading-relaxed text-[#92400E] ring-1 ring-[#FDE68A]">
+          <span>
+            เพื่อความเป็นส่วนตัวของลูกค้า หลังสแกนจากรูปถ่ายหรือกล้องมือถือเสร็จ แนะนำให้ลบภาพซองพัสดุออกจากแกลเลอรีมือถือ (เว็บไม่เก็บภาพหรือประวัติใดๆ)
+          </span>
+          {photoPrivacyTip && (
+            <button
+              type="button"
+              onClick={() => setPhotoPrivacyTip(false)}
+              aria-label="ปิดคำแนะนำ"
+              className="shrink-0 rounded-full p-1 text-[#92400E] hover:bg-[#FEF3C7]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </div>
       )}
 
       {/* One UI Camera Settings Bottom Sheet */}

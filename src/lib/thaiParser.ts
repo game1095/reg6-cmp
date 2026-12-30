@@ -1,6 +1,12 @@
 import type { MasterAddressItem, ParsedLabelResult } from '../types/cmp';
 import { MASTER_ADDRESSES } from './masterData';
-import { detectCod, extractTrackingNumber } from './parser/fieldExtractors';
+import {
+  detectCod,
+  extractTrackingNumber,
+  extractTrackingWithStatus,
+  isValidS10Tracking,
+  type TrackingOcrHint,
+} from './parser/fieldExtractors';
 import {
   isValidThaiPhone,
   normalizeThaiOcrText,
@@ -15,11 +21,26 @@ setMasterAddress(MASTER_ADDRESSES);
 export {
   detectCod,
   extractTrackingNumber,
+  extractTrackingWithStatus,
+  isValidS10Tracking,
   isValidThaiPhone,
   normalizeThaiOcrText,
   sanitizePhone,
   toArabicDigits,
 };
+
+export interface ZipOcrHint {
+  zip: string;
+  charConfs?: number[];
+  top2?: string[];
+}
+
+export interface OcrFieldHints {
+  zipHints?: ZipOcrHint[];
+  trackingHints?: TrackingOcrHint[];
+  /** Drop rawText immediately after field extraction (Data Minimization) */
+  stripRawText?: boolean;
+}
 
 export interface ParsedSenderFields {
   sender_name: string;
@@ -61,6 +82,7 @@ export function parseThaiLabelText(
   rawText: string,
   bannerText = '',
   weakLines: string[] = [],
+  ocrHints?: OcrFieldHints,
 ): ParsedLabelResult {
   const trimmedRaw = (rawText || '').trim();
   const trimmedBanner = (bannerText || '').trim();
@@ -89,15 +111,21 @@ export function parseThaiLabelText(
   }
 
   const receiverSlice = slicePasteByRole(trimmedRaw, 'receiver');
-  const parsed = parseThaiLabel(receiverSlice);
+  const parsed = parseThaiLabel(receiverSlice, { zipHints: ocrHints?.zipHints });
   const confidence: 'exact' | 'fuzzy' | 'missing' =
     parsed.confidence === 'exact' || parsed.confidence === 'fuzzy'
       ? parsed.confidence
       : 'missing';
   const cod = detectCod(combinedForMeta);
-  const tracking = extractTrackingNumber(combinedForMeta);
-  const notes: string[] = [];
+  const trackingInfo = extractTrackingWithStatus(combinedForMeta, ocrHints?.trackingHints);
+  const tracking = trackingInfo.tracking;
+  const warnings = [...((parsed.warnings || []) as string[])];
 
+  if (tracking && trackingInfo.repaired) {
+    warnings.push(`เลขพัสดุ ${tracking} ถูกซ่อมด้วยหลักตรวจสอบ S10 กรุณาตรวจเทียบกับซอง`);
+  }
+
+  const notes: string[] = [];
   if (parsed.subdistrict) {
     notes.push(`${parsed.subdistrict} / ${parsed.district} / ${parsed.province} ${parsed.postalcode}`);
   }
@@ -118,13 +146,13 @@ export function parseThaiLabelText(
     receiver_postalcode: String(parsed.postalcode || ''),
     addressConfidence: confidence,
     addressCandidates: (parsed.candidates || []) as MasterAddressItem[],
-    warnings: (parsed.warnings || []) as string[],
+    warnings,
     weakLines: weakLines.filter(Boolean),
     isCod: cod.isCod,
     cod_amount: cod.codAmount,
     cod_item_name: cod.itemName,
     tracking_number: tracking,
-    rawText: combinedForMeta,
+    rawText: ocrHints?.stripRawText ? '' : combinedForMeta,
     notes,
   };
 }
@@ -133,7 +161,11 @@ export function parseThaiLabelText(
  * Unified Sender Smart-Paste & Local-OCR Parser:
  * Uses `parseThaiLabel` directly so sender phone normalization & warnings match receiver behavior.
  */
-export function parseSenderBlock(rawText: string, weakLines: string[] = []): ParsedSenderFields {
+export function parseSenderBlock(
+  rawText: string,
+  weakLines: string[] = [],
+  ocrHints?: OcrFieldHints,
+): ParsedSenderFields {
   const trimmed = (rawText || '').trim();
   if (!trimmed) {
     return {
@@ -152,7 +184,7 @@ export function parseSenderBlock(rawText: string, weakLines: string[] = []): Par
   }
 
   const senderSlice = slicePasteByRole(trimmed, 'sender');
-  const parsed = parseThaiLabel(senderSlice);
+  const parsed = parseThaiLabel(senderSlice, { zipHints: ocrHints?.zipHints });
   const confidence: 'exact' | 'fuzzy' | 'missing' =
     parsed.confidence === 'exact' || parsed.confidence === 'fuzzy'
       ? parsed.confidence

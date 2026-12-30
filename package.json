@@ -12,7 +12,11 @@
     "build": "tsc --noEmit && vite build",
     "deploy": "npm run build && npx firebase-tools deploy --only hosting",
     "start": "node server/index.mjs",
-    "test:parser": "npx tsx scripts/test-parser.ts"
+    "test:parser": "npx tsx scripts/test-parser.ts",
+    "test:privacy": "node scripts/verify-privacy.mjs",
+    "benchmark:generate": "python3 scripts/generate-synthetic-labels.py --count 120 --out benchmarks/synthetic",
+    "benchmark:ocr": "npx tsx scripts/benchmark-ocr.ts",
+    "compress:ocr": "node scripts/compress-ocr-brotli.mjs"
   },
   "dependencies": {
     "@zxing/browser": "^0.2.1",

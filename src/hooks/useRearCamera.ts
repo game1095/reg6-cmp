@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clearOcrMemory } from '../lib/localOcr';
 
 interface UseRearCameraOptions {
   /** Automatically release the camera hardware whenever this becomes true */
   forceRelease?: boolean;
 }
 
+interface ExtendedMediaTrackCapabilities extends MediaTrackCapabilities {
+  torch?: boolean;
+  focusMode?: string[];
+  exposureMode?: string[];
+  zoom?: { min: number; max: number; step?: number };
+}
+
 /**
  * Shared rear-camera hook for mobile & desktop scanning components.
- * Locks strictly to the rear camera (`environment`), prefers crisp 1920×1440 capture
- * with automatic fallback, supports Android torch/flashlight control, and guarantees
- * clean hardware track release on unmount.
+ * - Locks strictly to the rear camera (`environment`), preferring 1920x1440 with fallback
+ * - Applies `focusMode: 'continuous'` and `exposureMode: 'continuous'` when supported
+ * - Supports optional subtle optical/digital zoom (1.0x / 1.25x / 1.5x) for sharper macro focus
+ * - Supports Android torch/flashlight control
+ * - Guarantees clean hardware track release + OCR Worker memory zero-fill on stop/unmount
  */
 export function useRearCamera(options?: UseRearCameraOptions) {
   const forceRelease = options?.forceRelease ?? false;
@@ -20,6 +30,9 @@ export function useRearCamera(options?: UseRearCameraOptions) {
   const [cameraError, setCameraError] = useState('');
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [zoomSupported, setZoomSupported] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const zoomRangeRef = useRef<{ min: number; max: number }>({ min: 1, max: 1 });
 
   const isInsecureContext = typeof window !== 'undefined' && !window.isSecureContext;
   const liveCameraSupported = Boolean(
@@ -38,7 +51,11 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     }
     setTorchOn(false);
     setTorchSupported(false);
+    setZoomSupported(false);
+    setZoomLevel(1);
     setCameraActive(false);
+    // Memory Hygiene: zero-fill temporary Worker buffers when closing the camera
+    void clearOcrMemory();
   }, []);
 
   const toggleTorch = useCallback(async () => {
@@ -55,6 +72,25 @@ export function useRearCamera(options?: UseRearCameraOptions) {
       setTorchOn(false);
     }
   }, [torchOn]);
+
+  const cycleZoom = useCallback(async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !zoomSupported) return;
+    const { min, max } = zoomRangeRef.current;
+    const presets = [1, 1.25, 1.5].filter((z) => z >= min && z <= max);
+    if (presets.length <= 1) return;
+    const idx = presets.findIndex((z) => Math.abs(z - zoomLevel) < 0.05);
+    const next = presets[(idx + 1) % presets.length];
+    try {
+      await track.applyConstraints({
+        advanced: [{ zoom: next } as MediaTrackConstraintSet],
+      });
+      setZoomLevel(next);
+    } catch {
+      setZoomSupported(false);
+      setZoomLevel(1);
+    }
+  }, [zoomLevel, zoomSupported]);
 
   const startCamera = useCallback(async (): Promise<boolean> => {
     setCameraError('');
@@ -120,12 +156,33 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     const videoTrack = stream.getVideoTracks()[0];
     if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
       try {
-        const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
-          torch?: boolean;
-        };
+        const caps = videoTrack.getCapabilities() as ExtendedMediaTrackCapabilities;
         setTorchSupported(Boolean(caps.torch));
+
+        const advanced: Record<string, unknown> = {};
+        if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+          advanced.focusMode = 'continuous';
+        }
+        if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) {
+          advanced.exposureMode = 'continuous';
+        }
+        if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number' && caps.zoom.max >= 1.25) {
+          zoomRangeRef.current = { min: caps.zoom.min, max: caps.zoom.max };
+          setZoomSupported(true);
+          setZoomLevel(1);
+        } else {
+          setZoomSupported(false);
+          setZoomLevel(1);
+        }
+
+        if (Object.keys(advanced).length > 0) {
+          await videoTrack
+            .applyConstraints({ advanced: [advanced as MediaTrackConstraintSet] })
+            .catch(() => {});
+        }
       } catch {
         setTorchSupported(false);
+        setZoomSupported(false);
       }
     }
 
@@ -153,6 +210,7 @@ export function useRearCamera(options?: UseRearCameraOptions) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
       }
+      void clearOcrMemory();
     };
   }, []);
 
@@ -165,6 +223,9 @@ export function useRearCamera(options?: UseRearCameraOptions) {
     torchSupported,
     torchOn,
     toggleTorch,
+    zoomSupported,
+    zoomLevel,
+    cycleZoom,
     startCamera,
     stopCamera,
   };

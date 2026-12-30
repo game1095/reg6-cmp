@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "CMP Thai Sans";
+  src: url("/fonts/cmp-thai-regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CMP Thai Sans";
+  src: url("/fonts/cmp-thai-bold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --color-brand-red: #D31924;
   --color-brand-red-pressed: #A9121B;
@@ -11,7 +27,7 @@
   --color-ink-secondary: #636366;
   --color-ink-muted: #8E8E93;
   --color-divider: #E6E6EA;
-  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-sans: "CMP Thai Sans", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {

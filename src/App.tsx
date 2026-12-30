@@ -23,6 +23,7 @@ import { StepHeaderBar, type StepMeta, type WizardStep } from './components/Step
 import { useFullscreen } from './hooks/useFullscreen';
 import { useKeyboardOpen } from './hooks/useKeyboardOpen';
 import { downloadCmpExcel } from './lib/excelExport';
+import { clearOcrMemory } from './lib/ocrEngine';
 import { getBoxById, getServiceById, isExactMasterAddress } from './lib/masterData';
 import { confirmReviewed, nextToReview, settleWarnings } from './lib/reviewState';
 import {
@@ -424,7 +425,9 @@ export function App() {
     setShowExitGuard(false);
     setActiveInputTab('camera');
     setCurrentStep(1);
-    showToast('ล้างข้อมูลทั้งหมดแล้ว');
+    // Zero-fill Worker RAM buffers on shift clear
+    void clearOcrMemory();
+    showToast('ล้างข้อมูลทั้งหมด (จบกะ) เรียบร้อยแล้ว');
   }, [showToast]);
 
   const handleRequestFinish = useCallback(() => {
@@ -582,10 +585,12 @@ export function App() {
             <button
               type="button"
               onClick={handleRequestFinish}
+              title="ล้างข้อมูลทั้งหมด (จบกะ)"
               className="inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6] sm:min-h-[42px] sm:px-4"
             >
               <LogOut className="h-3.5 w-3.5 text-[#B91C1C] sm:h-4 sm:w-4" strokeWidth={2} />
-              <span>จบงาน</span>
+              <span className="sm:hidden">ล้างจบกะ</span>
+              <span className="hidden sm:inline">ล้างข้อมูลทั้งหมด (จบกะ)</span>
             </button>
           </div>
         </div>

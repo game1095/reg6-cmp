@@ -114,10 +114,15 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
     await waitForBrowserPaint();
 
     try {
-      const { parsed, hasData } = await scanSenderFromSource(source, roi, (st, p) => {
-        setStatusText(st);
-        setProgressPct(Math.round(p * 100));
-      });
+      const { parsed, hasData } = await scanSenderFromSource(
+        source,
+        roi,
+        (st, p) => {
+          setStatusText(st);
+          setProgressPct(Math.round(p * 100));
+        },
+        { useBurst: source instanceof HTMLVideoElement },
+      );
 
       if (!hasData) {
         setStatusText('ไม่พบข้อความผู้ส่งชัดเจน ขยับซองแล้วลองใหม่');
@@ -291,6 +296,12 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
                 className="h-full rounded-full bg-[#D31924] transition-all duration-150"
                 style={{ width: `${progressPct}%` }}
               />
+            </div>
+          )}
+
+          {!cameraActive && (
+            <div className="rounded-[12px] bg-[#FFFBEB] px-3 py-2 text-[11px] leading-relaxed text-[#92400E]">
+              แนะนำให้ลบภาพซองออกจากแกลเลอรีมือถือหลังสแกนเสร็จ เพื่อความเป็นส่วนตัวของข้อมูลลูกค้า
             </div>
           )}
 

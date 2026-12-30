@@ -13,6 +13,31 @@ const rootDir = path.resolve(__dirname, '..');
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
+const STRICT_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "connect-src 'self'",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', STRICT_CSP);
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(), microphone=()');
+  next();
+});
+
 app.use(cors());
 app.use(express.json({ limit: '20mb' }));
 
@@ -123,9 +148,24 @@ app.post('/api/send-email', async (req, res) => {
   }
 });
 
-// Serve built frontend in production
+// Serve pre-compressed Brotli OCR assets when available (public/ocr/*.br)
 const distDir = path.join(rootDir, 'dist');
 if (fs.existsSync(distDir)) {
+  app.use('/ocr', (req, res, next) => {
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (acceptEnc.includes('br') && req.path.endsWith('.js')) {
+      const brPath = path.join(distDir, 'ocr', path.basename(req.path) + '.br');
+      if (fs.existsSync(brPath)) {
+        res.setHeader('Content-Encoding', 'br');
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        return res.sendFile(brPath);
+      }
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    next();
+  });
   app.use(express.static(distDir));
   app.get('*', (_req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
