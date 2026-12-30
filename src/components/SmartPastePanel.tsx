@@ -49,7 +49,7 @@ export const SmartPastePanel: React.FC<SmartPastePanelProps> = ({ onAddParsedIte
           <button
             type="button"
             onClick={() => setShowExample((v) => !v)}
-            className="inline-flex min-h-[40px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-3.5 py-1.5 text-xs font-semibold text-[#636366] active:scale-[0.97]"
+            className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#636366] active:scale-[0.97]"
           >
             <Eye className="h-4 w-4" strokeWidth={2} />
             {showExample ? 'ซ่อนตัวอย่าง' : 'ตัวอย่าง'}
@@ -118,8 +118,10 @@ export const SmartPastePanel: React.FC<SmartPastePanelProps> = ({ onAddParsedIte
               return (
                 <div
                   key={idx}
-                  className={`space-y-2 rounded-[22px] bg-white p-4 text-xs ${
-                    needsCheck ? 'border-l-4 border-l-[#F59E0B]' : ''
+                  className={`space-y-2 bg-white p-4 text-xs ${
+                    needsCheck
+                      ? 'rounded-l-[4px] rounded-r-[22px] border-l-4 border-l-[#F59E0B]'
+                      : 'rounded-[22px]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -166,7 +168,7 @@ export const SmartPastePanel: React.FC<SmartPastePanelProps> = ({ onAddParsedIte
                         : 'ไม่พบตำบล/อำเภอ/จังหวัด'}
                   </div>
                   {warns.length > 0 && (
-                    <div className="space-y-0.5 rounded-[14px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#B45309]">
+                    <div className="space-y-0.5 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#B45309]">
                       {warns.map((w, wi) => (
                         <div key={wi} className="flex items-start gap-1">
                           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />

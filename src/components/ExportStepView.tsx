@@ -202,7 +202,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
           <>
             {/* Tier 1: Unreviewed Prompt */}
             {unreviewedCount > 0 && !dismissedUnreviewedPrompt && (
-              <div className="space-y-2.5 rounded-[20px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-4 text-xs text-[#B45309]">
+              <div className="space-y-2.5 rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] p-4 text-xs text-[#B45309]">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                   <div>
@@ -213,7 +213,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
                   <button
                     type="button"
                     onClick={onReviewUnreviewed}
-                    className="inline-flex min-h-[44px] select-none items-center gap-1.5 rounded-full bg-[#141416] px-4 py-2 text-xs font-semibold text-white active:scale-[0.97]"
+                    className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#141416] px-4 py-2.5 text-xs font-semibold text-white active:scale-[0.97]"
                   >
                     <ClipboardCheck className="h-4 w-4" strokeWidth={2} />
                     ตรวจตอนนี้
@@ -222,7 +222,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setDismissedUnreviewedPrompt(true)}
-                      className="min-h-[44px] select-none rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]"
+                      className="min-h-[48px] select-none rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#010101] active:scale-[0.97]"
                     >
                       ส่งออกเลย
                     </button>
@@ -233,7 +233,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
 
             {/* Tier 2: COD Reminder */}
             {codCount > 0 && (
-              <div className="flex items-start gap-2.5 rounded-[20px] border-l-4 border-l-[#141416] bg-[#F1F3F6] p-3.5 text-xs text-[#010101]">
+              <div className="flex items-start gap-2.5 rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[#141416] bg-[#F1F3F6] p-3.5 text-xs text-[#010101]">
                 <Banknote className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                 <div>
                   <strong>รายการ COD ({codCount} ชิ้น):</strong> ตรวจเบอร์{' '}
@@ -244,7 +244,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
 
             {/* Tier 3: Hard Validation Blocker */}
             {invalidItemsCount > 0 && (
-              <div className="space-y-2.5 rounded-[20px] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
+              <div className="space-y-2.5 rounded-l-[4px] rounded-r-[20px] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                   <div>
@@ -268,7 +268,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
                 <button
                   type="button"
                   onClick={onBackToScan}
-                  className="inline-flex min-h-[44px] select-none items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#B91C1C] active:scale-[0.97]"
+                  className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#B91C1C] active:scale-[0.97]"
                 >
                   <ArrowLeft className="h-4 w-4" strokeWidth={2} />
                   กลับไปแก้ไข
@@ -329,9 +329,9 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowGasConfig((v) => !v)}
-                      className="inline-flex min-h-[36px] select-none items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#010101]"
+                      className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} />
+                      <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
                       {showGasConfig ? 'ซ่อน' : 'วางลิงก์ Apps Script'}
                     </button>
                   </div>
@@ -342,7 +342,7 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
                       value={customGasUrl}
                       onChange={(e) => setCustomGasUrl(e.target.value)}
                       placeholder="https://script.google.com/macros/s/.../exec"
-                      className="min-h-[44px] w-full rounded-full bg-white px-4 py-2 font-mono text-xs text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                      className="min-h-[48px] w-full rounded-full bg-white px-4 py-2.5 font-mono text-xs text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                     />
                   )}
                 </div>
@@ -353,10 +353,10 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
 
         {feedback && (
           <div
-            className={`flex items-center gap-2 rounded-[18px] px-4 py-3 text-xs font-semibold ${
+            className={`flex items-center gap-2 px-4 py-3 text-xs font-semibold ${
               feedback.type === 'success'
-                ? 'bg-[#ECFDF5] text-[#15803D]'
-                : 'border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]'
+                ? 'rounded-[18px] bg-[#ECFDF5] text-[#15803D]'
+                : 'rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]'
             }`}
           >
             {feedback.type === 'success' ? (
@@ -369,30 +369,34 @@ export const ExportStepView: React.FC<ExportStepViewProps> = ({
         )}
       </section>
 
-      {/* Floating Pill Bottom Action Bar */}
-      {!keyboardOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-[#F6F6F8] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0">
-          <div className="mx-auto flex max-w-2xl items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={onBackToScan}
-              className="inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97]"
-            >
-              <ArrowLeft className="h-5 w-5" strokeWidth={2} />
-              สแกนเพิ่ม
-            </button>
+      {/* Floating Pill Bottom Action Bar — switches to in-flow when keyboard opens so navigation never disappears */}
+      <div
+        className={
+          keyboardOpen
+            ? 'pt-1'
+            : 'fixed inset-x-0 bottom-0 z-30 bg-[#F6F6F8] px-4 pt-2.5 pb-safe lg:static lg:bg-transparent lg:p-0'
+        }
+      >
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={onBackToScan}
+            className="inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97]"
+          >
+            <ArrowLeft className="h-5 w-5" strokeWidth={2} />
+            สแกนเพิ่ม
+          </button>
 
-            <button
-              type="button"
-              onClick={onRequestFinish}
-              className="inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#B91C1C] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
-            >
-              <LogOut className="h-5 w-5" strokeWidth={2} />
-              จบงาน / ล้างข้อมูล
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onRequestFinish}
+            className="inline-flex min-h-[50px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#B91C1C] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+          >
+            <LogOut className="h-5 w-5" strokeWidth={2} />
+            จบงาน / ล้างข้อมูล
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 };

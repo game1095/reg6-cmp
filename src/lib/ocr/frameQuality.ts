@@ -28,14 +28,16 @@ export interface FrameGateResult {
 }
 
 export interface FrameGateOptions {
-  /** Minimum Laplacian variance to accept a frame (default 25) */
+  /** Minimum Laplacian variance to accept a frame (default 12) */
   blurThreshold?: number;
-  /** Maximum consecutive-frame MAD to consider hand steady (default 18) */
+  /** Maximum consecutive-frame MAD to consider hand steady (default 26) */
   moveThreshold?: number;
-  /** Minimum MAD vs last accepted envelope to treat as a new envelope (default 8.5) */
+  /** Minimum MAD vs last accepted envelope to treat as a new envelope (default 5.5) */
   sameSceneThreshold?: number;
-  /** Maximum fraction of clipped specular-white pixels (Y >= 253) before flagging glare (default 0.45) */
+  /** Maximum fraction of clipped specular-white pixels (Y >= 253) before flagging glare (default 0.5) */
   glareThreshold?: number;
+  /** Max consecutive soft skips (blur/moving/glare) before allowing OCR anyway to prevent deadlocks (default 2) */
+  maxConsecutiveSoftSkips?: number;
   /** Thumbnail dimensions in pixels (default 160x120) */
   thumbW?: number;
   thumbH?: number;
@@ -158,10 +160,11 @@ function drawGrayThumbnail(
 export function createFrameGate(options: FrameGateOptions = {}) {
   const thumbW = options.thumbW ?? DEFAULT_W;
   const thumbH = options.thumbH ?? DEFAULT_H;
-  const blurThreshold = options.blurThreshold ?? 25;
-  const moveThreshold = options.moveThreshold ?? 18;
-  const sameSceneThreshold = options.sameSceneThreshold ?? 8.5;
-  const glareThreshold = options.glareThreshold ?? 0.45;
+  const blurThreshold = options.blurThreshold ?? 12;
+  const moveThreshold = options.moveThreshold ?? 26;
+  const sameSceneThreshold = options.sameSceneThreshold ?? 5.5;
+  const glareThreshold = options.glareThreshold ?? 0.5;
+  const maxConsecutiveSoftSkips = options.maxConsecutiveSoftSkips ?? 2;
 
   const size = thumbW * thumbH;
   const currThumb = new Uint8Array(size);
@@ -170,6 +173,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
 
   let hasPrev = false;
   let hasAccepted = false;
+  let softSkipCount = 0;
   let scratchCanvas: HTMLCanvasElement | null = null;
 
   const getScratch = () => {
@@ -211,6 +215,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       hasPrev = true;
 
       if (hasAccepted && sceneMad < sameSceneThreshold) {
+        softSkipCount = 0;
         return {
           ok: false,
           reason: 'unchanged',
@@ -221,7 +226,11 @@ export function createFrameGate(options: FrameGateOptions = {}) {
         };
       }
 
-      if (motionMad > moveThreshold) {
+      // Anti-deadlock: อย่าให้ soft gate (blur/moving/glare) บล็อก OCR ตลอดไปบนกล้องมือถือ
+      const allowBypass = softSkipCount >= maxConsecutiveSoftSkips;
+
+      if (!allowBypass && motionMad > moveThreshold) {
+        softSkipCount++;
         return {
           ok: false,
           reason: 'moving',
@@ -232,7 +241,8 @@ export function createFrameGate(options: FrameGateOptions = {}) {
         };
       }
 
-      if (metrics.glareRatio > glareThreshold) {
+      if (!allowBypass && metrics.glareRatio > glareThreshold) {
+        softSkipCount++;
         return {
           ok: false,
           reason: 'glare',
@@ -243,7 +253,8 @@ export function createFrameGate(options: FrameGateOptions = {}) {
         };
       }
 
-      if (metrics.sharpness < blurThreshold) {
+      if (!allowBypass && metrics.sharpness < blurThreshold) {
+        softSkipCount++;
         return {
           ok: false,
           reason: 'blur',
@@ -254,6 +265,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
         };
       }
 
+      softSkipCount = 0;
       return {
         ok: true,
         reason: 'ok',
@@ -269,12 +281,14 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       if (!hasPrev) return;
       acceptedThumb.set(prevThumb);
       hasAccepted = true;
+      softSkipCount = 0;
     },
 
     /** Reset accepted scene (e.g. when user taps "เพิ่มอีกชิ้น"). */
     resetScene(): void {
       acceptedThumb.fill(0);
       hasAccepted = false;
+      softSkipCount = 0;
     },
 
     /** Zero-fill all RAM buffers and release temporary scratch canvas immediately. */
@@ -284,6 +298,7 @@ export function createFrameGate(options: FrameGateOptions = {}) {
       acceptedThumb.fill(0);
       hasPrev = false;
       hasAccepted = false;
+      softSkipCount = 0;
       releaseCanvas(scratchCanvas);
       scratchCanvas = null;
     },

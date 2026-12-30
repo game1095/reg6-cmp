@@ -207,6 +207,9 @@ function extractHintsFromScan(scan: OcrScan): {
   return { zipHints, trackingHints, minCharConf };
 }
 
+const FALLBACK_ADDR_RX =
+  /(?:ผู้รับ|ส่งถึง|กรุณา(?:นำ)?ส่ง|ตำบล|แขวง|อำเภอ|เขต|จังหวัด|(?:^|[\s\d])[ตอจ]\.|หมู่|ม\.\s*\d|ถนน|ถ\.|ซอย|ซ\.|เลขที่|\d+\/\d+)/;
+
 function toResult(scan: OcrScan, who: Who): LabelText | null {
   const layout = w.Layout!;
   const all = [...scan.lines]
@@ -214,7 +217,40 @@ function toResult(scan: OcrScan, who: Who): LabelText | null {
     .map((l) => layout.fix(l.text))
     .join('\n');
   const both = layout.pick(scan);
-  if (!both) return null;
+  const { zipHints, trackingHints, minCharConf } = extractHintsFromScan(scan);
+
+  if (!both) {
+    // Fallback สำหรับภาพจากกล้องมือถือที่จัดกลุ่มบล็อกไม่ครบเกณฑ์ score >= 5
+    // แต่มีข้อความภาษาไทย + (รหัสไปรษณีย์ หรือ เบอร์โทร หรือ คำที่อยู่) อยู่จริง
+    const decentLines = [...scan.lines]
+      .filter((l) => l.conf >= 0.42 && l.text.trim().length > 1)
+      .sort((a, b) => a.cy - b.cy);
+    if (decentLines.length < 2) return null;
+    const rawFallback = decentLines.map((l) => layout.fix(l.text)).join('\n');
+    const hasThai = /[ก-๙]{2,}/.test(rawFallback);
+    const hasAnchor =
+      ZIP_RX.test(rawFallback) || PHONE.test(rawFallback) || FALLBACK_ADDR_RX.test(rawFallback);
+    ZIP_RX.lastIndex = 0;
+    PHONE.lastIndex = 0;
+    if (!hasThai || !hasAnchor) return null;
+
+    const text = sliceByRole(rawFallback, who);
+    if (!text) return null;
+    const avgConf =
+      decentLines.reduce((sum, l) => sum + l.conf, 0) / Math.max(1, decentLines.length);
+    return {
+      text,
+      bannerText: all,
+      confidence: Math.round(avgConf * 100),
+      minCharConf,
+      weak: decentLines
+        .filter((l) => l.conf < 0.85)
+        .map((l) => layout.fix(l.text))
+        .filter((t) => text.includes(t)),
+      hints: { zipHints, trackingHints },
+    };
+  }
+
   let block: OcrBlock = both.receiver;
   if (who === 'sender') {
     const marked = layout.blocks(scan).find((b) => SENDER.test(b.text));
@@ -258,7 +294,6 @@ function toResult(scan: OcrScan, who: Who): LabelText | null {
     }
   }
 
-  const { zipHints, trackingHints, minCharConf } = extractHintsFromScan(scan);
   const blockMinChar = typeof block.minCharConf === 'number' ? block.minCharConf : minCharConf;
 
   return {
@@ -488,6 +523,7 @@ function isHighQualitySinglePass(p: ParsedLabelResult, minCharConf: number): boo
 export async function readAndFuseReceiver(
   source: HTMLCanvasElement | HTMLCanvasElement[] | (() => HTMLCanvasElement),
   onProgress?: Progress,
+  options: { singleFrame?: boolean } = {},
 ): Promise<{ parsed: ParsedLabelResult; valid: boolean; confidence: number } | null> {
   const engine = await loadScript();
   const frames: ParsedFrameCandidate[] = [];
@@ -511,7 +547,7 @@ export async function readAndFuseReceiver(
     // Burst Frame Picker (Manual live capture)
     const sigs = new Set<string>();
     for (let i = 0; i < source.length; i++) {
-      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/${source.length}...`, 0.3 + i * 0.2);
+      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/${source.length}...`, 0.25 + i * 0.18);
       const cand = await runOnCanvas(source[i], 960);
       if (!cand) continue;
       frames.push(cand);
@@ -520,11 +556,50 @@ export async function readAndFuseReceiver(
       if (sigs.has(sig) && cand.label.minCharConf >= 0.72) break;
       sigs.add(sig);
     }
+
+    // Fallback สำหรับโหมดกดถ่ายเอง: ถ้ารอบ 960px ไม่พบจ่าหน้า ให้ลองอ่านละเอียด 1184px และตรวจแนวตั้งบนเฟรมที่คมที่สุด
+    if (frames.length === 0 && source.length > 0) {
+      onProgress?.('กำลังอ่านละเอียดเพิ่มเติม...', 0.72);
+      const bestCanvas = source[0];
+      const hiRes = await runOnCanvas(bestCanvas, 1184);
+      if (hiRes) {
+        frames.push(hiRes);
+      } else {
+        let tryQuarters: number[] = [];
+        if (engine.probeOrientation) {
+          try {
+            const probe = await engine.probeOrientation(bestCanvas, 640);
+            if (probe.count >= 3 && probe.verticalRatio >= 0.55) {
+              tryQuarters = [1, 3];
+            }
+          } catch {
+            // ignore
+          }
+        }
+        for (const q of tryQuarters) {
+          onProgress?.('กำลังลองหมุนภาพอัตโนมัติ...', 0.82);
+          const rotated = engine.turn(bestCanvas, q);
+          try {
+            const rCand = await runOnCanvas(rotated, 960);
+            if (rCand) {
+              frames.push(rCand);
+              break;
+            }
+          } finally {
+            releaseCanvas(rotated);
+          }
+        }
+      }
+    }
   } else if (typeof source === 'function') {
-    // Live video callback (e.g., Auto-Scan)
+    // Live video callback (Auto-Scan ใช้ singleFrame เพื่อความรวดเร็วและอัปเกรดผ่าน onImprove ในรอบถัดไป)
+    const maxFrames = options.singleFrame ? 1 : 3;
     const sigs = new Set<string>();
-    for (let i = 0; i < 3; i++) {
-      onProgress?.(`กำลังอ่านซอง ภาพที่ ${i + 1}/3...`, 0.3 + i * 0.2);
+    for (let i = 0; i < maxFrames; i++) {
+      onProgress?.(
+        maxFrames === 1 ? 'กำลังอ่านซอง...' : `กำลังอ่านซอง ภาพที่ ${i + 1}/${maxFrames}...`,
+        0.3 + i * 0.2,
+      );
       const frameCanvas = source();
       let cand: ParsedFrameCandidate | null = null;
       try {

@@ -23,6 +23,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const isMatched = isExactMasterAddress(subdistrict, district, province, postalcode);
 
@@ -45,6 +46,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
     onSelect(item);
     setQuery('');
     setOpen(false);
+    inputRef.current?.blur();
   };
 
   return (
@@ -73,6 +75,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
           strokeWidth={2}
         />
         <input
+          ref={inputRef}
           type="text"
           value={query}
           onFocus={() => setOpen(true)}

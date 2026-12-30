@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   Banknote,
   Camera,
   CameraOff,
@@ -11,6 +12,7 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Minus,
   Plus,
   ScanText,
   SlidersHorizontal,
@@ -47,9 +49,11 @@ interface CameraScannerProps {
   isBarcodeOpen: boolean;
   scanMode: ScanMode;
   autoSeconds: AutoScanSeconds;
+  autoItemDelay: number;
   reviewMode: ReviewMode;
   onScanModeChange: (mode: ScanMode) => void;
   onAutoSecondsChange: (seconds: AutoScanSeconds) => void;
+  onAutoItemDelayChange: (seconds: number) => void;
   onReviewModeChange: (mode: ReviewMode) => void;
   getLatestItems: () => ShipmentItem[];
   onManualCaptureParsed: (parsed: ParsedLabelResult) => void;
@@ -60,6 +64,12 @@ interface CameraScannerProps {
 }
 
 const ROI: CropRoi = { x: 0.06, y: 0.1, w: 0.88, h: 0.8 };
+const INTERVAL_PRESETS = [1, 2, 3, 5] as const;
+const ITEM_DELAY_PRESETS = [0, 1.5, 3, 5] as const;
+
+const formatSec = (s: number) => (Number.isInteger(s) ? String(s) : s.toFixed(1));
+const clampHalfSec = (n: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, Math.round(n * 2) / 2));
 
 const waitForBrowserPaint = () =>
   new Promise<void>((resolve) => {
@@ -90,9 +100,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   isBarcodeOpen,
   scanMode,
   autoSeconds,
+  autoItemDelay,
   reviewMode,
   onScanModeChange,
   onAutoSecondsChange,
+  onAutoItemDelayChange,
   onReviewModeChange,
   getLatestItems,
   onManualCaptureParsed,
@@ -132,9 +144,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const [autoMisses, setAutoMisses] = useState(0);
   const [autoBannerName, setAutoBannerName] = useState('');
   const [autoAddedOrder, setAutoAddedOrder] = useState(0);
+  const [cooldownMs, setCooldownMs] = useState(0);
   const [gateHint, setGateHint] = useState('');
   const [gateReason, setGateReason] = useState<FrameGateReason | null>(null);
-  const [photoPrivacyTip, setPhotoPrivacyTip] = useState(false);
 
   const [showCheckmark, setShowCheckmark] = useState(false);
   const [lastScanned, setLastScanned] = useState<ParsedLabelResult | null>(null);
@@ -222,6 +234,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   if (!scannerRef.current) {
     scannerRef.current = createAutoScanner<ParsedLabelResult, ShipmentItem>({
       seconds: autoSeconds,
+      itemDelaySeconds: autoItemDelay,
       checkFrame: () => {
         const video = videoRef.current;
         if (!video || video.videoWidth === 0) {
@@ -235,7 +248,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       read: async () => {
         const video = videoRef.current;
         if (!video || video.videoWidth === 0) return null;
-        const res = await scanReceiverFromSource(video, ROI, undefined, { useBurst: false });
+        const res = await scanReceiverFromSource(video, ROI, undefined, {
+          useBurst: false,
+          singleFrame: true,
+        });
         return res.valid ? res.parsed : null;
       },
       getItems: () => callbacksRef.current.getLatestItems(),
@@ -250,6 +266,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       onStatus: (status, info) => {
         setAutoStatus(status);
         setAutoMisses(info.misses);
+        setCooldownMs(status === 'cooldown' ? (info.cooldownRemainingMs ?? 0) : 0);
         if (status === 'skipped_gate') {
           setGateReason(info.gateReason ?? null);
           setGateHint(info.gateHint || '');
@@ -280,6 +297,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
     setAutoRunning(false);
     setAutoStatus('waiting');
     setAutoMisses(0);
+    setCooldownMs(0);
     setGateReason(null);
     setGateHint('');
     releaseWakeLock();
@@ -288,6 +306,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   useEffect(() => {
     scannerRef.current?.setSeconds(autoSeconds);
   }, [autoSeconds]);
+
+  useEffect(() => {
+    scannerRef.current?.setItemDelaySeconds(autoItemDelay);
+  }, [autoItemDelay]);
 
   useEffect(() => {
     if (scanMode !== 'auto' && scannerRef.current?.running) {
@@ -495,7 +517,6 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           playScanSuccessFeedback();
         }
         onPhotoBatchParsed(parsedBatch);
-        setPhotoPrivacyTip(true);
         setScanHint(`อ่านสำเร็จ ${parsedBatch.length}/${files.length} รูป`);
       } else {
         setScanHint('ไม่พบข้อความที่อยู่ชัดเจนในรูปที่เลือก');
@@ -531,6 +552,13 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
           icon: 'spinner' as const,
           title: 'กำลังอ่าน ถือซองนิ่งๆ',
           sub: '',
+        };
+      case 'cooldown':
+        return {
+          cls: 'bg-[#141416]/90 ring-1 ring-[#22C55E] text-white',
+          icon: 'check' as const,
+          title: `พักเปลี่ยนซอง (${(cooldownMs / 1000).toFixed(1)} วิ)`,
+          sub: autoBannerName ? `ล่าสุด: ${autoBannerName} · วางซองถัดไปได้เลย` : 'วางซองถัดไปได้เลย',
         };
       case 'added':
         return {
@@ -596,7 +624,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
   const modeSummaryText =
     scanMode === 'auto'
-      ? `สแกนต่อเนื่อง · ${autoSeconds} วิ · ${reviewMode === 'each' ? 'แก้ทันที' : 'แก้ไขภายหลัง'}`
+      ? `ต่อเนื่อง · อ่านทุก ${formatSec(autoSeconds)} วิ · หน่วงชิ้นละ ${formatSec(autoItemDelay)} วิ`
       : `กดถ่ายเอง · ${reviewMode === 'each' ? 'แก้ทันที' : 'แก้ไขภายหลัง'}`;
 
   return (
@@ -626,10 +654,12 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
               </p>
 
               {(cameraError || isInsecureContext) && (
-                <div className="relative mt-3 max-w-xs overflow-hidden rounded-[14px] bg-[#FFFBEB] py-2.5 pl-4 pr-3 text-left text-xs font-medium text-[#B45309]">
-                  <span className="absolute inset-y-0 left-0 w-1 bg-[#F59E0B]" />
-                  {cameraError ||
-                    'ตอนนี้เปิดผ่าน HTTP (ไม่ปลอดภัย) เบราว์เซอร์จึงบล็อกกล้องสด — ใช้ปุ่มถ่ายด้วยกล้องมือถือด้านล่างได้ทันที หรือเปิดผ่าน HTTPS เพื่อใช้กล้องสด'}
+                <div className="mt-3 flex max-w-xs items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-left text-xs font-medium leading-relaxed text-[#B45309]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                  <span>
+                    {cameraError ||
+                      'เปิดผ่าน HTTP จึงใช้กล้องสดไม่ได้ — ใช้ปุ่มถ่ายด้วยกล้องมือถือด้านล่าง หรือเปิดผ่าน HTTPS'}
+                  </span>
                 </div>
               )}
             </div>
@@ -684,7 +714,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   {processingActive
                     ? ocrStatus || 'กำลังอ่าน...'
                     : autoRunning
-                      ? `ต่อเนื่อง ${autoSeconds} วิ`
+                      ? `ต่อเนื่อง ${formatSec(autoSeconds)} วิ`
                       : 'พร้อมถ่าย'}
                 </span>
               </div>
@@ -696,7 +726,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                     type="button"
                     onClick={cycleZoom}
                     aria-label="ปรับระยะซูมกล้อง"
-                    className="flex h-10 min-w-[44px] select-none items-center justify-center rounded-full bg-[#141416]/80 px-2.5 font-mono text-xs font-bold tabular-nums text-white transition duration-200 active:scale-[0.97]"
+                    className="flex h-12 min-w-[48px] select-none items-center justify-center rounded-full bg-[#141416]/80 px-3 font-mono text-xs font-bold tabular-nums text-white transition duration-200 active:scale-[0.97]"
                   >
                     {zoomLevel.toFixed(zoomLevel === 1 ? 0 : 2).replace(/0$/, '')}×
                   </button>
@@ -766,7 +796,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                           frameGateRef.current?.resetScene();
                           scannerRef.current?.addAnyway();
                         }}
-                        className="mt-2 inline-flex min-h-[40px] select-none items-center gap-1 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#010101] active:scale-[0.97]"
+                        className="mt-2 inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-bold text-[#010101] active:scale-[0.97]"
                       >
                         <Plus className="h-4 w-4" strokeWidth={2} />
                         <span>เพิ่มอีกชิ้น</span>
@@ -973,30 +1003,26 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         </label>
       </div>
 
-      {/* Subtle OCR status / error hint (live scanned results render right below in CameraRecentResults) */}
+      {/* Actionable OCR / Camera Feedback Callout (design.md Section 2.2) */}
       {(ocrStatus ||
         (scanHint &&
           scanHint !== 'เปิดกล้องหลัง เล็งที่อยู่ในกรอบแล้วกดถ่าย' &&
+          scanHint !== 'เล็งที่อยู่ให้อยู่ในกรอบแล้วกดถ่าย' &&
+          scanHint !== 'กดเริ่มสแกนต่อเนื่องแล้ววางซองในกรอบ' &&
           !(totalCount > 0 && scanHint.startsWith('อ่านสำเร็จ')))) && (
-        <div className="px-2 text-xs text-[#636366]">{ocrStatus || scanHint}</div>
-      )}
-
-      {/* Privacy Hygiene Reminder for Photo Upload / HTTP Native Camera */}
-      {(photoPrivacyTip || !liveCameraSupported) && (
-        <div className="flex items-start justify-between gap-2 rounded-[16px] bg-[#FFFBEB] px-3.5 py-2.5 text-xs leading-relaxed text-[#92400E] ring-1 ring-[#FDE68A]">
-          <span>
-            เพื่อความเป็นส่วนตัวของลูกค้า หลังสแกนจากรูปถ่ายหรือกล้องมือถือเสร็จ แนะนำให้ลบภาพซองพัสดุออกจากแกลเลอรีมือถือ (เว็บไม่เก็บภาพหรือประวัติใดๆ)
-          </span>
-          {photoPrivacyTip && (
-            <button
-              type="button"
-              onClick={() => setPhotoPrivacyTip(false)}
-              aria-label="ปิดคำแนะนำ"
-              className="shrink-0 rounded-full p-1 text-[#92400E] hover:bg-[#FEF3C7]"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          )}
+        <div
+          className={
+            ocrStatus || scanHint.startsWith('อ่านสำเร็จ') || scanHint.startsWith('หยุดสแกน')
+              ? 'px-2 text-xs text-[#636366]'
+              : 'flex items-start gap-2 rounded-l-[4px] rounded-r-[18px] border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-xs font-medium text-[#B45309]'
+          }
+        >
+          {!(
+            ocrStatus ||
+            scanHint.startsWith('อ่านสำเร็จ') ||
+            scanHint.startsWith('หยุดสแกน')
+          ) && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />}
+          <span>{ocrStatus || scanHint}</span>
         </div>
       )}
 
@@ -1021,7 +1047,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   type="button"
                   onClick={() => setSettingsOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>
@@ -1055,25 +1081,181 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
                   </div>
                 </div>
 
-                {/* อ่านทุก N วินาที */}
+                {/* ปรับเวลาต่อเนื่อง & เวลาหน่วงหลังเก็บแต่ละชิ้น (Samsung One UI Tactile Controls per design.md) */}
                 {scanMode === 'auto' && (
-                  <div className="space-y-1.5">
-                    <div className="text-[13px] font-medium text-[#636366]">รอบการอ่าน</div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([2, 3, 5] as const).map((sec) => (
+                  <div className="space-y-3">
+                    {/* 1. รอบการอ่านต่อเนื่อง */}
+                    <div className="space-y-2.5 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[13px] font-bold text-[#010101]">
+                            รอบการอ่านต่อเนื่อง
+                          </div>
+                          <div className="text-[11px] text-[#636366]">
+                            ความถี่ในการอ่านแต่ละรอบขณะรอซองใหม่
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                          {formatSec(autoSeconds)} วิ
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
                         <button
-                          key={sec}
                           type="button"
-                          onClick={() => onAutoSecondsChange(sec)}
-                          className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
-                            autoSeconds === sec
-                              ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
-                              : 'bg-[#F1F3F6] text-[#636366]'
-                          }`}
+                          disabled={autoSeconds <= 0.5}
+                          onClick={() =>
+                            onAutoSecondsChange(clampHalfSec(autoSeconds - 0.5, 0.5, 10))
+                          }
+                          aria-label="ลดรอบการอ่านต่อเนื่อง"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
                         >
-                          {sec} วินาที
+                          <Minus className="h-5 w-5" strokeWidth={2} />
                         </button>
-                      ))}
+
+                        <div className="relative flex h-12 flex-1 items-center">
+                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                            <div
+                              className="h-full rounded-full bg-[#D31924]"
+                              style={{ width: `${((autoSeconds - 0.5) / 9.5) * 100}%` }}
+                            />
+                          </div>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={10}
+                            step={0.5}
+                            value={autoSeconds}
+                            onChange={(e) =>
+                              onAutoSecondsChange(
+                                clampHalfSec(Number.parseFloat(e.target.value), 0.5, 10),
+                              )
+                            }
+                            aria-label="ปรับรอบการอ่านต่อเนื่อง"
+                            aria-valuetext={`${formatSec(autoSeconds)} วินาที`}
+                            className="oneui-slider absolute inset-0 h-full w-full"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={autoSeconds >= 10}
+                          onClick={() =>
+                            onAutoSecondsChange(clampHalfSec(autoSeconds + 0.5, 0.5, 10))
+                          }
+                          aria-label="เพิ่มรอบการอ่านต่อเนื่อง"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                        >
+                          <Plus className="h-5 w-5" strokeWidth={2} />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {INTERVAL_PRESETS.map((sec) => {
+                          const active = Math.abs(autoSeconds - sec) < 0.05;
+                          return (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => onAutoSecondsChange(sec)}
+                              className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
+                                active
+                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
+                                  : 'bg-white text-[#636366]'
+                              }`}
+                            >
+                              {formatSec(sec)} วิ
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 2. เวลาหน่วงหลังเก็บแต่ละชิ้น */}
+                    <div className="space-y-2.5 rounded-[20px] bg-[#F1F3F6] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[13px] font-bold text-[#010101]">
+                            เวลาหน่วงแต่ละชิ้น
+                          </div>
+                          <div className="text-[11px] text-[#636366]">
+                            พักเปลี่ยนซองหลังเก็บสำเร็จก่อนเริ่มอ่านชิ้นถัดไป
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#FDECEE] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#A9121B]">
+                          {autoItemDelay === 0 ? 'ไม่หน่วง' : `${formatSec(autoItemDelay)} วิ`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={autoItemDelay <= 0}
+                          onClick={() =>
+                            onAutoItemDelayChange(clampHalfSec(autoItemDelay - 0.5, 0, 10))
+                          }
+                          aria-label="ลดเวลาหน่วงแต่ละชิ้น"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                        >
+                          <Minus className="h-5 w-5" strokeWidth={2} />
+                        </button>
+
+                        <div className="relative flex h-12 flex-1 items-center">
+                          <div className="pointer-events-none h-2.5 w-full overflow-hidden rounded-full bg-[#E2E4E9]">
+                            <div
+                              className="h-full rounded-full bg-[#D31924]"
+                              style={{ width: `${(autoItemDelay / 10) * 100}%` }}
+                            />
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={10}
+                            step={0.5}
+                            value={autoItemDelay}
+                            onChange={(e) =>
+                              onAutoItemDelayChange(
+                                clampHalfSec(Number.parseFloat(e.target.value), 0, 10),
+                              )
+                            }
+                            aria-label="ปรับเวลาหน่วงหลังเก็บแต่ละชิ้น"
+                            aria-valuetext={`${formatSec(autoItemDelay)} วินาที`}
+                            className="oneui-slider absolute inset-0 h-full w-full"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={autoItemDelay >= 10}
+                          onClick={() =>
+                            onAutoItemDelayChange(clampHalfSec(autoItemDelay + 0.5, 0, 10))
+                          }
+                          aria-label="เพิ่มเวลาหน่วงแต่ละชิ้น"
+                          className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#010101] transition duration-200 active:scale-[0.95] disabled:opacity-40"
+                        >
+                          <Plus className="h-5 w-5" strokeWidth={2} />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {ITEM_DELAY_PRESETS.map((sec) => {
+                          const active = Math.abs(autoItemDelay - sec) < 0.05;
+                          return (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => onAutoItemDelayChange(sec)}
+                              className={`min-h-[48px] select-none rounded-full font-mono text-xs font-bold tabular-nums transition duration-200 active:scale-[0.97] ${
+                                active
+                                  ? 'bg-[#FDECEE] text-[#A9121B] ring-[1.5px] ring-[#D31924]'
+                                  : 'bg-white text-[#636366]'
+                              }`}
+                            >
+                              {sec === 0 ? '0 วิ' : `${formatSec(sec)} วิ`}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 )}

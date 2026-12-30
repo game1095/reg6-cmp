@@ -215,7 +215,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
               type="button"
               onClick={handleCloseButton}
               aria-label={mode === 'edit' ? 'ปิดหน้าต่าง' : 'ไว้แก้ทีหลัง'}
-              className="flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
+              className="flex h-12 w-12 shrink-0 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
             >
               <X className="h-5 w-5" strokeWidth={2} />
             </button>
@@ -275,7 +275,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       key={`${c.postalcode}-${c.subdistrict}-${c.district}-${idx}`}
                       type="button"
                       onClick={() => handleSelectAddress(c)}
-                      className="min-h-[40px] select-none rounded-full bg-[#F1F3F6] px-3.5 py-1.5 text-xs font-semibold text-[#010101] transition duration-150 active:scale-[0.97] active:bg-[#FDECEE]"
+                      className="min-h-[48px] select-none rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] transition duration-150 active:scale-[0.97] active:bg-[#FDECEE]"
                     >
                       {c.subdistrict}
                       <span className="ml-1 text-[11px] font-normal text-[#8E8E93]">
@@ -480,7 +480,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="15"
                         value={item.box_width}
                         onChange={(e) => onUpdate({ ...item, box_width: e.target.value })}
-                        className="min-h-[44px] w-full rounded-[14px] bg-white px-3 py-1.5 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                       />
                     </div>
                     <div>
@@ -492,7 +492,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="20"
                         value={item.box_length}
                         onChange={(e) => onUpdate({ ...item, box_length: e.target.value })}
-                        className="min-h-[44px] w-full rounded-[14px] bg-white px-3 py-1.5 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                       />
                     </div>
                     <div>
@@ -504,7 +504,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         placeholder="10"
                         value={item.box_height}
                         onChange={(e) => onUpdate({ ...item, box_height: e.target.value })}
-                        className="min-h-[44px] w-full rounded-[14px] bg-white px-3 py-1.5 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
+                        className="min-h-[48px] w-full rounded-[18px] bg-white px-3.5 py-2 font-mono text-sm tabular-nums text-[#010101] focus:outline-none focus:ring-2 focus:ring-[#D31924]"
                       />
                     </div>
                   </div>
@@ -530,7 +530,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleCodOnItem(false)}
-                  className={`flex min-h-[46px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+                  className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                     !item.isCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
                   }`}
                 >
@@ -540,7 +540,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleCodOnItem(true)}
-                  className={`flex min-h-[46px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
+                  className={`flex min-h-[48px] select-none items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition duration-200 active:scale-[0.97] ${
                     item.isCod ? 'bg-[#141416] text-white' : 'text-[#636366]'
                   }`}
                 >
@@ -738,7 +738,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                         setBarcodeOpen(false);
                         onDefer(item);
                       }}
-                      className="min-h-[44px] select-none rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#636366] active:scale-[0.97]"
+                      className="min-h-[48px] select-none rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#636366] active:scale-[0.97]"
                     >
                       ไว้แก้ทีหลัง
                     </button>
@@ -750,7 +750,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                           setBarcodeOpen(false);
                           onPauseReview();
                         }}
-                        className="inline-flex min-h-[44px] select-none items-center gap-1 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#010101] active:scale-[0.97]"
+                        className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#010101] active:scale-[0.97]"
                       >
                         <PauseCircle className="h-4 w-4 text-[#636366]" strokeWidth={2} />
                         <span>พักการตรวจ</span>
@@ -765,7 +765,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                       setBarcodeOpen(false);
                       onDelete(item.id);
                     }}
-                    className="inline-flex min-h-[44px] select-none items-center gap-1 rounded-full bg-[#F1F3F6] px-4 py-2 text-xs font-semibold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
+                    className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#F1F3F6] px-4 py-2.5 text-xs font-semibold text-[#B91C1C] transition duration-200 active:scale-[0.97] active:bg-[#FEF2F2]"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={2} />
                     <span>{mode === 'review-single' ? 'ลบแล้วสแกนใหม่' : 'ลบรายการนี้'}</span>

@@ -1,8 +1,8 @@
 /**
  * สแกนต่อเนื่องโดยไม่ต้องกดถ่าย:
- * - รองรับ Pre-OCR Frame Gate (`checkFrame`) เพื่อข้ามเฟรมเบลอ มือสั่น แสงสะท้อน หรือซองเดิมที่ไม่ขยับ
- * - เก็บเฉพาะซองใหม่ที่อ่านได้ครบพอ และไม่เก็บซองเดิมซ้ำ
- * - ไฟล์นี้ไม่ผูกกับ React และไม่เปิดกล้องเอง
+ * - รองรับปรับรอบการอ่านต่อเนื่อง (`seconds`) และเวลาหน่วงหลังเก็บแต่ละชิ้น (`itemDelaySeconds`)
+ * - รองรับ Pre-OCR Frame Gate (`checkFrame`) เพื่อข้ามเฟรมเบลอ/มือสั่น/ซองเดิมไม่ขยับ (แบบไม่ค้าง)
+ * - เก็บซองใหม่ที่อ่านได้ครบพอ และอัปเกรดซองเดิมอัตโนมัติหากรอบถัดไปชัดขึ้น
  */
 import type { FrameGateReason } from './ocr/frameQuality';
 
@@ -20,6 +20,7 @@ export interface ReceiverFields {
 export type AutoStatus =
   | 'reading'
   | 'waiting'
+  | 'cooldown'
   | 'empty'
   | 'unclear'
   | 'added'
@@ -38,7 +39,7 @@ export interface AutoScanOptions<
   P extends ReceiverFields,
   T extends ReceiverFields & { id: string; reviewed?: boolean },
 > {
-  /** ตรวจคุณภาพเฟรมก่อนยิง OCR (<15ms) หากคืน ok=false จะข้าม OCR เพื่อลดความร้อน/แบต */
+  /** ตรวจคุณภาพเฟรมก่อนยิง OCR (<15ms) หากคืน ok=false จะข้าม OCR */
   checkFrame?: () => AutoFrameCheck;
   /** เรียกเมื่อเก็บซองใหม่หรืออัปเกรดซองเดิมสำเร็จ เพื่อบันทึก thumbnail ขาวดำไว้เทียบ Scene-Change */
   onSceneAccepted?: () => void;
@@ -50,12 +51,22 @@ export interface AutoScanOptions<
   onAdd: (parsed: P) => string;
   /** ซองเดิมที่เพิ่งเพิ่ม แต่รอบนี้อ่านได้ครบกว่า ให้เติมค่านี้ลงรายการ id เดิม */
   onImprove: (id: string, better: P) => void;
-  /** แสดงสถานะ item มีค่าเมื่อเป็น duplicate, gateHint มีค่าเมื่อถูกคัดกรองโดย Frame Gate */
+  /** แสดงสถานะ */
   onStatus: (
     status: AutoStatus,
-    info: { parsed?: P; item?: T; misses: number; gateReason?: FrameGateReason; gateHint?: string },
+    info: {
+      parsed?: P;
+      item?: T;
+      misses: number;
+      gateReason?: FrameGateReason;
+      gateHint?: string;
+      cooldownRemainingMs?: number;
+    },
   ) => void;
+  /** รอบการอ่านต่อเนื่อง (วินาที) */
   seconds: number;
+  /** เวลาหน่วงพักเปลี่ยนซองหลังจากเก็บแต่ละชิ้นสำเร็จ (วินาที) */
+  itemDelaySeconds: number;
 }
 
 const KEYS = [
@@ -105,49 +116,119 @@ export function sameEnvelope(a: ReceiverFields, b: ReceiverFields, near = false)
     return false;
   }
   const min = near ? 0.5 : 0.75;
-  return alike(a.receiver_name, b.receiver_name) >= min && alike(a.receiver_address, b.receiver_address) >= min;
+  const nameA = flat(a.receiver_name), nameB = flat(b.receiver_name);
+  const addrA = flat(a.receiver_address), addrB = flat(b.receiver_address);
+  if (nameA && nameB && addrA && addrB) {
+    return alike(a.receiver_name, b.receiver_name) >= min && alike(a.receiver_address, b.receiver_address) >= min;
+  }
+  if (a.receiver_telephone && b.receiver_telephone && a.receiver_telephone === b.receiver_telephone) {
+    return true;
+  }
+  if (nameA && nameB) return alike(a.receiver_name, b.receiver_name) >= min;
+  if (addrA && addrB) return alike(a.receiver_address, b.receiver_address) >= min;
+  return false;
 }
 
-/** อ่านได้ครบพอจะเก็บเองไหม (ตำบลหรือเบอร์ยังขาดได้ ให้ผู้ใช้เติมตอนตรวจ) */
+/**
+ * อ่านได้ครบพอจะเก็บอัตโนมัติไหม:
+ * ต้องมีรหัสไปรษณีย์ + (จังหวัดหรืออำเภอ) และมีอย่างน้อย 2 ฟิลด์ใน (ชื่อ >= 2 ตัว, ที่อยู่ >= 2 ตัว, เบอร์โทร)
+ * หรือมีชื่อ + ที่อยู่ + จังหวัด/รหัสไปรษณีย์ครบ
+ */
 export function goodEnough(p: ReceiverFields): boolean {
-  return (
-    flat(p.receiver_name).length >= 3 &&
-    p.receiver_address.trim().length >= 2 &&
-    !!p.receiver_province_city &&
-    !!p.receiver_postalcode
-  );
+  const hasRegion = Boolean(p.receiver_postalcode && (p.receiver_province_city || p.receiver_district_state));
+  const hasName = flat(p.receiver_name).length >= 2;
+  const hasAddr = p.receiver_address.trim().length >= 2;
+  const hasPhone = /^0\d{8,9}$/.test(p.receiver_telephone);
+  const detailCount = (hasName ? 1 : 0) + (hasAddr ? 1 : 0) + (hasPhone ? 1 : 0);
+  if (hasRegion && detailCount >= 2) return true;
+  // กรณีไม่มีรหัสไปรษณีย์ แต่มีครบ ชื่อ + เบอร์โทร + ที่อยู่
+  if (hasName && hasAddr && hasPhone) return true;
+  return false;
 }
 
 const score = (p: ReceiverFields) =>
   (p.receiver_subdistrict ? 3 : 0) +
+  (p.receiver_postalcode ? 2 : 0) +
   (/^0\d{8,9}$/.test(p.receiver_telephone) ? 2 : 0) +
+  (flat(p.receiver_name).length >= 2 ? 1 : 0) +
+  (p.receiver_address.trim().length >= 2 ? 1 : 0) +
   (validTracking(p.tracking_number) ? 1 : 0);
 
 export function createAutoScanner<
   P extends ReceiverFields,
   T extends ReceiverFields & { id: string; reviewed?: boolean },
 >(opt: AutoScanOptions<P, T>) {
-  let on = false, paused = false, busy = false, seconds = opt.seconds, misses = 0, run = 0;
+  let on = false, paused = false, busy = false;
+  let seconds = Math.max(0.5, opt.seconds);
+  let itemDelaySeconds = Math.max(0, opt.itemDelaySeconds);
+  let misses = 0, run = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let cooldownTimer: ReturnType<typeof setInterval> | undefined;
+  let cooldownUntil = 0;
   let last: { id: string; seen: P } | null = null;
   let blocked: P | null = null;
 
+  const clearTimers = () => {
+    clearTimeout(timer);
+    clearInterval(cooldownTimer);
+    cooldownTimer = undefined;
+  };
+
   const untouched = (item: T, seen: P) => item.reviewed === false && KEYS.every((k) => item[k] === seen[k]);
-  const add = (parsed: P) => {
+
+  function startCooldown(durationMs: number, mine: number) {
+    clearTimers();
+    if (durationMs <= 0) {
+      plan(Math.max(300, seconds * 1000));
+      return;
+    }
+    cooldownUntil = Date.now() + durationMs;
+    opt.onStatus('cooldown', { misses, cooldownRemainingMs: durationMs });
+    cooldownTimer = setInterval(() => {
+      if (!on || paused || mine !== run) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = undefined;
+        return;
+      }
+      const rem = cooldownUntil - Date.now();
+      if (rem <= 0) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = undefined;
+        plan(0);
+      } else {
+        opt.onStatus('cooldown', { misses, cooldownRemainingMs: rem });
+      }
+    }, 200);
+  }
+
+  const add = (parsed: P, mine: number) => {
     last = { id: opt.onAdd(parsed), seen: parsed };
     blocked = null;
     opt.onSceneAccepted?.();
     opt.onStatus('added', { parsed, misses });
+    if (on && !paused && itemDelaySeconds > 0) {
+      // แสดงสถานะ 'added' ชัดเจน 700ms แล้วเริ่มนับถอยหลังเวลาหน่วงเปลี่ยนซอง
+      const delayMs = Math.round(itemDelaySeconds * 1000);
+      timer = setTimeout(() => {
+        if (on && !paused && mine === run) {
+          startCooldown(delayMs, mine);
+        }
+      }, Math.min(700, delayMs));
+      return true;
+    }
+    return false;
   };
 
-  function decide(parsed: P | null) {
+  function decide(parsed: P | null, mine: number): boolean {
     if (!parsed) {
       misses = 0;
-      return opt.onStatus('empty', { misses });
+      opt.onStatus('empty', { misses });
+      return false;
     }
     if (!goodEnough(parsed)) {
       misses++;
-      return opt.onStatus('unclear', { parsed, misses });
+      opt.onStatus('unclear', { parsed, misses });
+      return false;
     }
     misses = 0;
     const items = opt.getItems();
@@ -159,19 +240,26 @@ export function createAutoScanner<
         last = { id: recent.id, seen: better };
         opt.onImprove(recent.id, better);
         opt.onSceneAccepted?.();
-        return opt.onStatus('improved', { parsed: better, item: recent, misses });
+        opt.onStatus('improved', { parsed: better, item: recent, misses });
+        if (on && !paused && itemDelaySeconds > 0) {
+          startCooldown(Math.round(itemDelaySeconds * 1000), mine);
+          return true;
+        }
+        return false;
       }
       blocked = parsed;
       opt.onSceneAccepted?.();
-      return opt.onStatus('duplicate', { parsed, item: recent, misses });
+      opt.onStatus('duplicate', { parsed, item: recent, misses });
+      return false;
     }
     const old = items.find((i) => sameEnvelope(i, parsed));
     if (old) {
       blocked = parsed;
       opt.onSceneAccepted?.();
-      return opt.onStatus('duplicate', { parsed, item: old, misses });
+      opt.onStatus('duplicate', { parsed, item: old, misses });
+      return false;
     }
-    add(parsed);
+    return add(parsed, mine);
   }
 
   function plan(ms: number) {
@@ -183,32 +271,34 @@ export function createAutoScanner<
     if (!on || paused || busy) return;
     if (typeof document !== 'undefined' && document.hidden) return plan(1000);
 
-    // Pre-OCR Frame Gate: ตรวจเบลอ/มือสั่น/แสงจ้า/ซองเดิมไม่ขยับ ใน <15ms ก่อนเรียก OCR
     if (opt.checkFrame) {
       const gate = opt.checkFrame();
       if (!gate.ok) {
         if (gate.reason === 'unchanged') {
-          // ซองเดิมไม่ขยับ: ไม่ต้องรัน OCR ซ้ำ แต่เช็กซ้ำเร็วขึ้น (450ms) เพื่อจับซองใหม่ได้ไวทันทีที่เปลี่ยน
           opt.onStatus('skipped_gate', { misses, gateReason: gate.reason, gateHint: gate.hint });
-          return plan(450);
+          return plan(400);
         }
-        // เบลอ / มือสั่น / แสงสะท้อน: แจ้งคำแนะนำสั้น ๆ แล้วลองเช็กใหม่ใน 350ms
         opt.onStatus('skipped_gate', { misses, gateReason: gate.reason, gateHint: gate.hint });
-        return plan(350);
+        return plan(300);
       }
     }
 
     const mine = run, began = Date.now();
     busy = true;
     opt.onStatus('reading', { misses });
+    let cooldownStarted = false;
     try {
       const parsed = await opt.read();
-      if (on && !paused && mine === run) decide(parsed);
+      if (on && !paused && mine === run) {
+        cooldownStarted = decide(parsed, mine);
+      }
     } catch {
       if (on && mine === run) opt.onStatus('error', { misses });
     } finally {
       busy = false;
-      plan(Math.max(300, seconds * 1000 - (Date.now() - began)));
+      if (!cooldownStarted && on && !paused && mine === run) {
+        plan(Math.max(300, Math.round(seconds * 1000) - (Date.now() - began)));
+      }
     }
   }
 
@@ -224,27 +314,31 @@ export function createAutoScanner<
     stop() {
       on = false;
       run++;
-      clearTimeout(timer);
+      clearTimers();
       blocked = null;
     },
     pause() {
       if (!on || paused) return;
       paused = true;
       run++;
-      clearTimeout(timer);
+      clearTimers();
       opt.onStatus('waiting', { misses });
     },
     resume() {
       if (!on || !paused) return;
       paused = false;
-      plan(seconds * 1000);
+      const waitMs = Math.max(500, Math.round((itemDelaySeconds > 0 ? itemDelaySeconds : seconds) * 1000));
+      plan(waitMs);
     },
     setSeconds(n: number) {
-      seconds = n;
-      if (on && !busy) plan(n * 1000);
+      seconds = Math.max(0.5, n);
+      if (on && !busy && !cooldownTimer) plan(Math.round(seconds * 1000));
+    },
+    setItemDelaySeconds(n: number) {
+      itemDelaySeconds = Math.max(0, n);
     },
     addAnyway() {
-      if (blocked) add(blocked);
+      if (blocked) add(blocked, run);
     },
     get running() {
       return on;

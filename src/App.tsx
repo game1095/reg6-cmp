@@ -56,7 +56,8 @@ export function App() {
 
   // Default to 'batch' so scanning never interrupts with a modal; user edits anytime afterwards
   const [scanMode, setScanMode] = useState<ScanMode>('manual');
-  const [autoSeconds, setAutoSeconds] = useState<AutoScanSeconds>(3);
+  const [autoSeconds, setAutoSeconds] = useState<AutoScanSeconds>(2);
+  const [autoItemDelay, setAutoItemDelay] = useState<number>(2.5);
   const [reviewMode, setReviewMode] = useState<ReviewMode>('batch');
 
   // Single centralized Review / Edit Modal state
@@ -554,13 +555,13 @@ export function App() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="truncate text-[16px] font-bold leading-tight tracking-tight text-[#010101] sm:text-[20px]">
+                <h1 className="truncate text-[20px] font-bold leading-tight tracking-tight text-[#010101]">
                   CMP Smart Scanner
                 </h1>
               </div>
-              <div className="flex items-center gap-1 text-[10px] font-medium text-[#636366] sm:text-[11px]">
-                <Lock className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" strokeWidth={2} />
-                <span className="truncate">ไม่เก็บประวัติ</span>
+              <div className="flex items-center gap-1 text-[11px] font-medium text-[#636366]">
+                <Lock className="h-3 w-3 shrink-0" strokeWidth={2} />
+                <span className="truncate">ไม่เก็บประวัติการใช้งาน</span>
               </div>
             </div>
           </div>
@@ -572,12 +573,12 @@ export function App() {
                 onClick={toggleFullscreen}
                 aria-label={isFullscreen ? 'ออกจากเต็มจอ' : 'แสดงเต็มจอ'}
                 title={isFullscreen ? 'ออกจากเต็มจอ' : 'แสดงเต็มจอ'}
-                className="flex h-9 w-9 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6] sm:h-[42px] sm:w-[42px]"
+                className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-white text-[#636366] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
               >
                 {isFullscreen ? (
-                  <Minimize2 className="h-4 w-4" strokeWidth={2} />
+                  <Minimize2 className="h-5 w-5" strokeWidth={2} />
                 ) : (
-                  <Maximize2 className="h-4 w-4" strokeWidth={2} />
+                  <Maximize2 className="h-5 w-5" strokeWidth={2} />
                 )}
               </button>
             )}
@@ -586,9 +587,9 @@ export function App() {
               type="button"
               onClick={handleRequestFinish}
               title="ล้างข้อมูลทั้งหมด (จบกะ)"
-              className="inline-flex h-9 shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6] sm:min-h-[42px] sm:px-4"
+              className="inline-flex min-h-[48px] shrink-0 select-none items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#010101] shadow-xs transition duration-200 active:scale-[0.97] active:bg-[#F1F3F6]"
             >
-              <LogOut className="h-3.5 w-3.5 text-[#B91C1C] sm:h-4 sm:w-4" strokeWidth={2} />
+              <LogOut className="h-4 w-4 text-[#B91C1C]" strokeWidth={2} />
               <span className="sm:hidden">ล้างจบกะ</span>
               <span className="hidden sm:inline">ล้างข้อมูลทั้งหมด (จบกะ)</span>
             </button>
@@ -652,9 +653,11 @@ export function App() {
                     isBarcodeOpen={isBarcodeScannerOpen}
                     scanMode={scanMode}
                     autoSeconds={autoSeconds}
+                    autoItemDelay={autoItemDelay}
                     reviewMode={reviewMode}
                     onScanModeChange={setScanMode}
                     onAutoSecondsChange={setAutoSeconds}
+                    onAutoItemDelayChange={setAutoItemDelay}
                     onReviewModeChange={setReviewMode}
                     getLatestItems={getLatestItems}
                     onManualCaptureParsed={handleManualCaptureParsed}

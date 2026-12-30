@@ -56,45 +56,44 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
 
   return (
     <>
-      {/* Mobile (< lg): Compact One UI Focus Block + 6-Segment Progress Bar */}
+      {/* Mobile (< lg): One UI Focus Block + 6-Segment Progress Bar (design.md Section 7.1) */}
       <div className="lg:hidden">
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="w-full select-none rounded-[20px] bg-white px-3.5 py-2.5 text-left transition duration-200 active:scale-[0.98]"
+          className="w-full select-none rounded-[26px] bg-white p-4 text-left transition duration-200 active:scale-[0.98]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FDECEE] text-[#D31924]">
-                <ActiveIcon className="h-4 w-4" strokeWidth={2} />
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDECEE] text-[#D31924]">
+                <ActiveIcon className="h-5 w-5" strokeWidth={2} />
               </span>
-              <div className="flex min-w-0 items-baseline gap-1.5">
-                <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-[#D31924]">
-                  {currentStep}/{steps.length}
-                </span>
-                <span className="truncate text-[13px] font-bold text-[#010101]">
-                  {activeMeta?.label}
-                </span>
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-bold text-[#010101]">
+                  ขั้นตอนที่{' '}
+                  <span className="font-mono tabular-nums text-[#D31924]">{currentStep}</span> จาก{' '}
+                  <span className="font-mono tabular-nums">{steps.length}</span> · {activeMeta?.label}
+                </div>
                 {activeMeta?.summary && (
-                  <span className="truncate text-[11px] font-medium text-[#8E8E93]">
-                    · {activeMeta.summary}
-                  </span>
+                  <div className="mt-0.5 truncate text-xs font-medium text-[#636366]">
+                    {activeMeta.summary}
+                  </div>
                 )}
               </div>
             </div>
 
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#F1F3F6] px-2.5 py-1 text-[11px] font-semibold text-[#636366]">
-              <span>ทั้งหมด</span>
-              <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+            <span className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-[#F1F3F6] px-3 py-1 text-xs font-semibold text-[#636366]">
+              <span>ดูทั้งหมด</span>
+              <ChevronDown className="h-4 w-4" strokeWidth={2} />
             </span>
           </div>
 
-          {/* 6-Segment Pill Progress Bar */}
-          <div className="mt-2 grid grid-cols-6 gap-1">
+          {/* 6-Segment Pill Progress Bar (4px) */}
+          <div className="mt-3 grid grid-cols-6 gap-1.5">
             {steps.map((s) => (
               <div
                 key={s.step}
-                className={`h-[3px] rounded-full transition-colors duration-200 ${
+                className={`h-1 rounded-full transition-colors duration-200 ${
                   s.step <= currentStep ? 'bg-[#D31924]' : 'bg-[#E2E4E9]'
                 }`}
               />
@@ -200,7 +199,7 @@ export const StepHeaderBar: React.FC<StepHeaderBarProps> = ({
                   type="button"
                   onClick={() => setSheetOpen(false)}
                   aria-label="ปิด"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
                 >
                   <X className="h-5 w-5" strokeWidth={2} />
                 </button>

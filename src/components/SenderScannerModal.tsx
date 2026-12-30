@@ -180,7 +180,7 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="ปิด"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -300,12 +300,6 @@ export const SenderScannerModal: React.FC<SenderScannerModalProps> = ({
                 className="h-full rounded-full bg-[#D31924] transition-all duration-150"
                 style={{ width: `${progressPct}%` }}
               />
-            </div>
-          )}
-
-          {!cameraActive && (
-            <div className="rounded-[12px] bg-[#FFFBEB] px-3 py-2 text-[11px] leading-relaxed text-[#92400E]">
-              แนะนำให้ลบภาพซองออกจากแกลเลอรีมือถือหลังสแกนเสร็จ เพื่อความเป็นส่วนตัวของข้อมูลลูกค้า
             </div>
           )}
 

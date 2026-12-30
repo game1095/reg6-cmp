@@ -17,6 +17,8 @@ export { clearOcrMemory, warmUpOcr };
 export interface ScanReceiverOptions {
   /** Use Burst Frame Picker (capture 5 frames in ~280ms, keep 3 sharpest) for manual video capture */
   useBurst?: boolean;
+  /** Read 1 fast frame per cycle (ideal for Auto-Scan responsiveness) */
+  singleFrame?: boolean;
 }
 
 /**
@@ -65,7 +67,11 @@ export async function scanReceiverFromSource(
   }
 
   if (source instanceof HTMLVideoElement) {
-    const res = await readAndFuseReceiver(() => captureCanvas(source, roi), onProgress);
+    const res = await readAndFuseReceiver(
+      () => captureCanvas(source, roi),
+      onProgress,
+      { singleFrame: options.singleFrame },
+    );
     if (!res) {
       return { parsed: createBlankParsedResult(), valid: false, confidence: 0 };
     }

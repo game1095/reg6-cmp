@@ -42,7 +42,7 @@ export const ExitGuardModal: React.FC<ExitGuardModalProps> = ({
             type="button"
             onClick={onCancel}
             aria-label="ปิด"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>

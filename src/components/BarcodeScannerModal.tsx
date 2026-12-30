@@ -355,7 +355,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="ปิด"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
+            className="flex h-12 w-12 select-none items-center justify-center rounded-full bg-[#F1F3F6] text-[#636366] active:scale-[0.97]"
           >
             <X className="h-5 w-5" strokeWidth={2} />
           </button>
@@ -418,7 +418,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setRetryCount((c) => c + 1)}
-                  className="inline-flex min-h-[44px] select-none items-center gap-1.5 rounded-full bg-[#D31924] px-5 py-2 text-xs font-semibold text-white active:scale-[0.97] active:bg-[#A9121B]"
+                  className="inline-flex min-h-[48px] select-none items-center gap-1.5 rounded-full bg-[#D31924] px-5 py-2.5 text-xs font-semibold text-white active:scale-[0.97] active:bg-[#A9121B]"
                 >
                   <RefreshCw className="h-4 w-4" strokeWidth={2} />
                   ลองเปิดกล้องอีกครั้ง

@@ -58,7 +58,7 @@ export interface SenderConfig {
 export type CodDetailMode = 'shared' | 'per-item';
 export type ScanMode = 'manual' | 'auto';
 export type ReviewMode = 'each' | 'batch';
-export type AutoScanSeconds = 2 | 3 | 5;
+export type AutoScanSeconds = number;
 
 export interface CodDefaults {
   hasCod: boolean;
